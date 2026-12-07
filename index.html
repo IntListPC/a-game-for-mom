@@ -1,0 +1,3063 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142019">
+  <title>Мамина ферма</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      background: #142019;
+      color: #e8ebd9;
+      font: 15px/1.3 system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; }
+
+    main {
+      position: relative;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    canvas:focus-visible { outline: 2px solid #c8d58d; outline-offset: -3px; }
+
+    .zoom {
+      position: absolute;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      left: 50%;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 4px;
+      transform: translateX(-50%);
+      border: 1px solid #aeb9953d;
+      border-radius: 15px;
+      background: #202b21eb;
+      box-shadow: 0 7px 25px #0b130d77;
+      backdrop-filter: blur(12px);
+    }
+
+    .zoom button {
+      display: grid;
+      min-width: 44px;
+      min-height: 44px;
+      place-items: center;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: #e8ebd9;
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 140ms, color 140ms;
+    }
+
+    .zoom button:hover { background: #aabb8930; color: #fff7ce; }
+    .zoom button:active { background: #aabb8950; }
+    .zoom button:focus-visible { outline: 2px solid #c8d58d; }
+    .zoom button:disabled { opacity: .38; cursor: default; background: transparent; }
+    .zoom .zoom-step { font-size: 23px; line-height: 1; }
+    #zoom-value { min-width: 62px; color: #cdd5b9; font-size: 13px; font-variant-numeric: tabular-nums; }
+
+    .resources {
+      position: absolute;
+      top: max(20px, env(safe-area-inset-top));
+      left: 50%;
+      display: flex;
+      width: max-content;
+      max-width: calc(100% - 24px);
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    .resource-counter, .tool-toggle, .tool-menu, .shop-toggle, .shop-panel {
+      border: 1px solid #bdc59e55;
+      background: #222f22f2;
+      box-shadow: 0 7px 22px #12201455;
+      border-radius: 14px;
+    }
+
+    .resource-counter {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 13px 8px 9px;
+      white-space: nowrap;
+      font-size: 13px;
+      color: #d6dec9;
+    }
+    .resource-counter strong { color: #fff3d4; font-variant-numeric: tabular-nums; }
+    .counter-icon {
+      display: grid;
+      width: 23px;
+      height: 23px;
+      place-items: center;
+      border-radius: 50%;
+      color: #332b17;
+      font-weight: 800;
+      background: radial-gradient(circle at 35% 22%, #ffe6a4, #cc9850);
+    }
+    .energy-icon { background: radial-gradient(circle at 35% 22%, #e8f6af, #94b05d); }
+    .bed-icon { background: radial-gradient(circle at 35% 22%, #eed0a6, #a4754a); }
+    .seed-icon { background: radial-gradient(circle at 35% 22%, #e5efd0, #9fb274); }
+    .berry-icon { background: radial-gradient(circle at 35% 22%, #f9c5a1, #cc6659); }
+
+    .toolbox {
+      position: absolute;
+      right: max(20px, env(safe-area-inset-right));
+      bottom: max(20px, env(safe-area-inset-bottom));
+    }
+    .tool-toggle, .tool-option, .shop-toggle {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 46px;
+      padding: 8px 12px;
+      color: #f0eed7;
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .tool-toggle, .shop-toggle { min-height: 54px; }
+    .tool-toggle:hover, .tool-option:hover, .tool-option[aria-pressed="true"], .shop-toggle:hover { background-color: #3a4b30; }
+    .tool-toggle:focus-visible, .tool-option:focus-visible, .shop-toggle:focus-visible, .shop-action:focus-visible {
+      outline: 2px solid #dae7a3;
+      outline-offset: 1px;
+    }
+    .tool-menu {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 8px);
+      min-width: 172px;
+      width: max-content;
+      max-height: calc(100dvh - 105px);
+      padding: 5px;
+      overflow-y: auto;
+    }
+    .tool-option {
+      width: 100%;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      text-align: left;
+    }
+    .tool-option[hidden] { display: none; }
+    .tool-divider {
+      margin: 4px 7px;
+      border: 0;
+      border-top: 1px solid #bdc59e38;
+    }
+    .tool-caret { color: #c4cba9; font-size: 12px; }
+    .tool-icon {
+      position: relative;
+      display: grid;
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+      place-items: center;
+      border-radius: 8px;
+      background: #8b9b6633;
+      color: #d7deb7;
+      font-size: 17px;
+    }
+    .tool-icon:is(.axe, .pickaxe, .scythe)::before {
+      content: '';
+      position: absolute;
+      top: 4px;
+      left: 13px;
+      width: 3px;
+      height: 21px;
+      border-radius: 1px;
+      background: linear-gradient(90deg, #91623d, #e1b172);
+      transform: rotate(36deg);
+    }
+    .tool-icon:is(.axe, .pickaxe, .scythe)::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      right: 4px;
+      width: 13px;
+      height: 11px;
+      background: linear-gradient(140deg, #e8e9d8, #93a6a0 70%, #5d7474);
+    }
+    .tool-icon.axe::after { clip-path: polygon(20% 5%, 53% 19%, 92% 10%, 100% 82%, 72% 100%, 40% 67%, 0 49%); }
+    .tool-icon.pickaxe::after {
+      right: 2px;
+      width: 19px;
+      clip-path: polygon(0 13%, 32% 0, 61% 13%, 87% 45%, 100% 98%, 65% 58%, 35% 34%);
+    }
+    .tool-icon.scythe::after {
+      right: 5px;
+      width: 16px;
+      clip-path: polygon(0 0, 46% 12%, 81% 34%, 100% 64%, 90% 94%, 56% 61%, 24% 43%);
+    }
+    .tool-icon.bed::before {
+      content: '';
+      width: 18px;
+      height: 12px;
+      transform: rotate(-24deg) skewX(26deg);
+      border: 1px solid #c09565;
+      border-bottom: 3px solid #725033;
+      border-radius: 2px;
+      background: repeating-linear-gradient(90deg, #a27349 0 3px, #684932 3px 4px);
+    }
+    .tool-icon.seed::before {
+      content: '';
+      width: 7px;
+      height: 10px;
+      border-radius: 65% 35% 55% 45%;
+      background: #d3b07b;
+      box-shadow: 6px 1px #a88755, -6px 2px #b39765;
+      transform: rotate(28deg);
+    }
+    .tool-icon.water::before {
+      content: '';
+      position: absolute;
+      left: 7px;
+      top: 10px;
+      width: 14px;
+      height: 11px;
+      border-radius: 4px 3px 4px 4px;
+      background: linear-gradient(135deg, #a5c9c4, #709892);
+    }
+    .tool-icon.water::after {
+      content: '';
+      position: absolute;
+      left: 3px;
+      top: 7px;
+      width: 23px;
+      height: 13px;
+      background: #bad1c5;
+      clip-path: polygon(0 13%, 19% 23%, 33% 72%, 29% 99%, 12% 48%, 0 42%, 0 13%,
+        74% 14%, 89% 19%, 100% 46%, 100% 77%, 89% 91%, 75% 72%, 79% 59%, 87% 68%,
+        91% 52%, 85% 36%, 73% 31%, 74% 14%);
+    }
+    .shop {
+      position: absolute;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      left: max(20px, env(safe-area-inset-left));
+    }
+    .shop-panel {
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 0;
+      width: min(258px, calc(100vw - 28px));
+      max-height: calc(100dvh - 156px);
+      overflow-y: auto;
+      padding: 12px;
+    }
+    .shop-item + .shop-item {
+      margin-top: 11px;
+      padding-top: 11px;
+      border-top: 1px solid #bdc59e38;
+    }
+    .shop-item-heading {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .shop-item-heading strong { display: block; color: #f5efd7; font-size: 13px; }
+    .shop-price { display: block; color: #d7ce9a; font-size: 12px; }
+    .shop-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+    .shop-action {
+      flex: 1 1 auto;
+      min-height: 36px;
+      padding: 5px 8px;
+      color: #f8edca;
+      background: #52673b;
+      border: 1px solid #aeb99556;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .shop-action:hover { background: #647d46; }
+    .shop-action:disabled { opacity: .43; background: #46513a; cursor: default; }
+    .shop-receipt { margin: 10px 0 0; color: #f0dda0; font-size: 12px; }
+    .play-feedback {
+      position: absolute;
+      bottom: calc(max(20px, env(safe-area-inset-bottom)) + 74px);
+      left: 50%;
+      max-width: calc(100% - 32px);
+      padding: 8px 13px;
+      transform: translateX(-50%);
+      border: 1px solid #bdc59e55;
+      border-radius: 10px;
+      background: #273626f2;
+      color: #fff2cc;
+      font-size: 13px;
+      text-align: center;
+      pointer-events: none;
+    }
+    @media (max-width: 480px) {
+      .resources { top: max(12px, env(safe-area-inset-top)); gap: 5px; }
+      .resource-counter { padding: 6px 8px 6px 6px; gap: 5px; font-size: 12px; }
+      .counter-icon { width: 19px; height: 19px; }
+      .toolbox { right: 12px; }
+      .shop { left: 12px; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 62px); }
+      .shop-toggle { min-height: 44px; }
+      .zoom { left: 12px; transform: none; }
+      .zoom button { min-width: 36px; padding: 0 6px; }
+      #zoom-value { min-width: 48px; }
+      .tool-toggle { max-width: calc(100vw - 167px); }
+      #tool-current-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .zoom button { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="field" tabindex="0" role="application"
+      aria-label="Ферма. Перетаскивай карту или двигай камеру стрелками. Колесо, плюс и минус меняют масштаб. Ввод выбирает или обрабатывает объект в центре экрана."></canvas>
+    <div class="resources" aria-label="Ресурсы">
+      <div class="resource-counter"><span class="counter-icon" aria-hidden="true">●</span> Монеты <strong id="coin-count">0</strong></div>
+      <div class="resource-counter"><span class="counter-icon energy-icon" aria-hidden="true">ϟ</span> Энергия <strong id="energy-count">100/100</strong></div>
+      <div class="resource-counter"><span class="counter-icon bed-icon" aria-hidden="true">▰</span> Грядки <strong id="bed-count">0/24</strong></div>
+      <div class="resource-counter"><span class="counter-icon seed-icon" aria-hidden="true">•</span> Семена <strong id="seed-count">50</strong></div>
+      <div class="resource-counter"><span class="counter-icon berry-icon" aria-hidden="true">♥</span> Клубника <strong id="berry-count">0</strong></div>
+    </div>
+    <div class="zoom" role="group" aria-label="Масштаб поля">
+      <button id="zoom-out" class="zoom-step" type="button" aria-label="Отдалить" title="Отдалить">−</button>
+      <button id="zoom-value" type="button" aria-label="Вернуться к открытому полю" title="Вернуться к открытому полю">100%</button>
+      <button id="zoom-in" class="zoom-step" type="button" aria-label="Приблизить" title="Приблизить">+</button>
+    </div>
+    <div class="play-feedback" id="play-feedback" aria-hidden="true" hidden></div>
+    <div class="shop" id="shop">
+      <div class="shop-panel" id="shop-panel" role="group" aria-label="Магазин" hidden>
+        <div class="shop-item">
+          <div class="shop-item-heading">
+            <span class="tool-icon seed" aria-hidden="true"></span>
+            <span><strong>Семена клубники</strong><span class="shop-price">2 монеты за семечко</span></span>
+          </div>
+          <div class="shop-actions">
+            <button type="button" class="shop-action" data-buy="1" disabled>Купить 1</button>
+            <button type="button" class="shop-action" data-buy="10" disabled>Купить 10</button>
+          </div>
+        </div>
+        <div class="shop-item">
+          <div class="shop-item-heading">
+            <span class="counter-icon berry-icon" aria-hidden="true">♥</span>
+            <span><strong>Клубника</strong><span class="shop-price">2 монеты за ягоду</span></span>
+          </div>
+          <div class="shop-actions">
+            <button type="button" class="shop-action" data-sell="1" disabled>Продать 1</button>
+            <button type="button" class="shop-action" data-sell="all" disabled>Продать всё</button>
+          </div>
+        </div>
+        <p class="shop-receipt" id="shop-receipt" role="status" hidden></p>
+      </div>
+      <button class="shop-toggle" id="shop-toggle" type="button" aria-expanded="false" aria-controls="shop-panel">
+        <span class="counter-icon" aria-hidden="true">●</span> Магазин
+        <span class="tool-caret" aria-hidden="true">▴</span>
+      </button>
+    </div>
+    <div class="toolbox" id="toolbox">
+      <div class="tool-menu" id="tool-menu" role="group" aria-label="Выбор инструмента" hidden>
+        <button class="tool-option" data-tool="" type="button" aria-pressed="true"><span class="tool-icon" aria-hidden="true">✋</span>Рука</button>
+        <button class="tool-option" data-tool="bed" type="button" aria-pressed="false"><span class="tool-icon bed" aria-hidden="true"></span>Грядка</button>
+        <button class="tool-option" data-tool="seed" type="button" aria-pressed="false"><span class="tool-icon seed" aria-hidden="true"></span>Семена клубники</button>
+        <button class="tool-option" data-tool="water" type="button" aria-pressed="false"
+          title="Двойное нажатие поливает все грядки, которым нужна вода"><span class="tool-icon water" aria-hidden="true"></span>Лейка</button>
+        <hr class="tool-divider">
+        <button class="tool-option" data-tool="axe" type="button" aria-pressed="false"><span class="tool-icon axe" aria-hidden="true"></span>Топор</button>
+        <button class="tool-option" data-tool="pickaxe" type="button" aria-pressed="false"><span class="tool-icon pickaxe" aria-hidden="true"></span>Кирка</button>
+        <button class="tool-option" data-tool="scythe" type="button" aria-pressed="false"><span class="tool-icon scythe" aria-hidden="true"></span>Коса</button>
+      </div>
+      <button class="tool-toggle" id="tool-toggle" type="button" aria-expanded="false" aria-controls="tool-menu">
+        <span class="tool-icon" id="tool-current-icon" aria-hidden="true">✦</span>
+        <span id="tool-current-label">Инструменты</span>
+        <span class="tool-caret" aria-hidden="true">▴</span>
+      </button>
+    </div>
+    <p id="selection-status" class="sr-only" role="status"></p>
+  </main>
+
+  <script type="module">
+    const sectorsPerSide = 30;
+    const cellsPerSector = 8;
+    const openSectorsPerSide = 3;
+    const mapSize = sectorsPerSide * cellsPerSector;
+    const openStart = Math.floor((sectorsPerSide - openSectorsPerSide) / 2) * cellsPerSector;
+    const openEnd = openStart + openSectorsPerSide * cellsPerSector;
+    const forestMargin = 5 * cellsPerSector;
+    const mapLeft = 0;
+    const mapTop = 0;
+    const mapRight = openEnd + forestMargin;
+    const mapBottom = openEnd + forestMargin;
+    const origin = (openStart + openEnd) / 2;
+    const halfWidth = 18.5;
+    const halfHeight = 10;
+    const cameraRange = 3 * cellsPerSector;
+    // Along a screen axis both isometric grid coordinates change by one cell.
+    const cameraRight = 2 * cameraRange * halfWidth;
+    const cameraBottom = 2 * cameraRange * halfHeight;
+    const shadedGrass = '#344837';
+    const minZoom = 1;
+    const defaultZoom = 1.9;
+    const maxZoom = 3;
+    const edgeInset = cellsPerSector;
+    const grassLightFadeCells = 3.5;
+    const grassLightStart = openStart - grassLightFadeCells;
+    const sceneryPadding = 8 * cellsPerSector;
+    const sceneryStart = -sceneryPadding;
+    const sceneryEnd = mapSize + sceneryPadding;
+    const sceneryBlockSize = 3 * cellsPerSector;
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+
+    const field = document.getElementById('field');
+    const painter = field.getContext('2d', { alpha: false });
+    const zoomOut = document.getElementById('zoom-out');
+    const zoomIn = document.getElementById('zoom-in');
+    const zoomValue = document.getElementById('zoom-value');
+    const selectionStatus = document.getElementById('selection-status');
+    const coinCount = document.getElementById('coin-count');
+    const energyCount = document.getElementById('energy-count');
+    const bedCount = document.getElementById('bed-count');
+    const seedCount = document.getElementById('seed-count');
+    const berryCount = document.getElementById('berry-count');
+    const toolbox = document.getElementById('toolbox');
+    const toolToggle = document.getElementById('tool-toggle');
+    const toolMenu = document.getElementById('tool-menu');
+    const toolLabel = document.getElementById('tool-current-label');
+    const toolIcon = document.getElementById('tool-current-icon');
+    const toolOptions = toolbox.querySelectorAll('[data-tool]');
+    const playFeedback = document.getElementById('play-feedback');
+    const shop = document.getElementById('shop');
+    const shopToggle = document.getElementById('shop-toggle');
+    const shopPanel = document.getElementById('shop-panel');
+    const shopReceipt = document.getElementById('shop-receipt');
+    const buyOptions = shop.querySelectorAll('[data-buy]');
+    const sellOptions = shop.querySelectorAll('[data-sell]');
+    const seedPrice = 2;
+    const berryPrice = 2;
+    const maxEnergy = 100;
+    const bedLimit = 24;
+    const cropStageMs = 15000;
+    const gardenToolLabels = { bed: 'Грядка', seed: 'Семена клубники', water: 'Лейка' };
+    const strawberryStages = ['Пустая грядка', 'Посажены семена', 'Росток', 'Небольшой куст', 'Куст', 'Спелая клубника'];
+    const toolRules = {
+      axe: { name: 'Топор', target: 'Дерево', hint: 'Для дерева нужен топор.', hits: 10, reward: 6, color: '#e9bd7a' },
+      pickaxe: { name: 'Кирка', target: 'Камень', hint: 'Для камня нужна кирка.', hits: 10, reward: 8, color: '#ded9be' },
+      scythe: { name: 'Коса', target: 'Трава', hint: 'Для травы нужна коса.', hits: 1, reward: 1, color: '#d8e995' },
+    };
+
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+    function project(column, row) {
+      return { x: (column - row) * halfWidth, y: (column + row - 2 * origin) * halfHeight };
+    }
+
+    function unproject(x, y) {
+      return {
+        column: origin + (y / halfHeight + x / halfWidth) / 2,
+        row: origin + (y / halfHeight - x / halfWidth) / 2,
+      };
+    }
+
+    function gridPath(column, row, width, height = width) {
+      const corners = [
+        project(column, row), project(column + width, row),
+        project(column + width, row + height), project(column, row + height),
+      ];
+      const path = new Path2D();
+      path.moveTo(corners[0].x, corners[0].y);
+      for (const point of corners.slice(1)) path.lineTo(point.x, point.y);
+      path.closePath();
+      return path;
+    }
+
+    function isOpen(column, row) {
+      return column >= openStart && column < openEnd && row >= openStart && row < openEnd;
+    }
+
+    function isBackdrop(point) {
+      return point.x >= cameraRight || point.y >= cameraBottom;
+    }
+
+    let grassSeed = 14703;
+    function noise() {
+      grassSeed = (Math.imul(grassSeed, 1664525) + 1013904223) >>> 0;
+      return grassSeed / 4294967296;
+    }
+
+    function makeFallbackGrass() {
+      const texture = document.createElement('canvas');
+      const size = texture.width = texture.height = 192;
+      const brush = texture.getContext('2d');
+      const colors = ['#d3df9e4b', '#a8bd7442', '#1d372a66', '#182d2142', '#6d874f58'];
+      brush.lineCap = 'round';
+      for (let blade = 0; blade < 740; blade++) {
+        const x = 4 + noise() * (size - 8);
+        const y = 5 + noise() * (size - 9);
+        const height = 1 + noise() * 3.8;
+        const lean = (noise() - .5) * 4.5;
+        brush.strokeStyle = colors[blade % colors.length];
+        brush.lineWidth = .55 + noise() * .65;
+        brush.beginPath();
+        brush.moveTo(x, y);
+        brush.quadraticCurveTo(x + lean * .3, y - height * .64, x + lean, y - height);
+        brush.stroke();
+      }
+      return painter.createPattern(texture, 'repeat');
+    }
+
+    function blendGrassEdges(source, horizontal) {
+      const overlap = Math.round((horizontal ? source.width : source.height) * .16);
+      const tile = document.createElement('canvas');
+      tile.width = source.width - (horizontal ? overlap : 0);
+      tile.height = source.height - (horizontal ? 0 : overlap);
+      const brush = tile.getContext('2d');
+      brush.drawImage(source, 0, 0);
+
+      // Fade the far edge into the near edge in the direction of repetition.
+      const seam = document.createElement('canvas');
+      seam.width = horizontal ? overlap : source.width;
+      seam.height = horizontal ? source.height : overlap;
+      const blend = seam.getContext('2d');
+      blend.drawImage(source, horizontal ? -tile.width : 0, horizontal ? 0 : -tile.height);
+      blend.globalCompositeOperation = 'destination-in';
+      const fade = blend.createLinearGradient(0, 0, horizontal ? overlap : 0, horizontal ? 0 : overlap);
+      fade.addColorStop(0, '#000');
+      fade.addColorStop(.12, '#000');
+      fade.addColorStop(.9, '#0000');
+      fade.addColorStop(1, '#0000');
+      blend.fillStyle = fade;
+      blend.fillRect(0, 0, seam.width, seam.height);
+      brush.drawImage(seam, 0, 0);
+      return tile;
+    }
+
+    function makeMeadowPatterns(image) {
+      const color = document.createElement('canvas');
+      color.width = image.naturalWidth;
+      color.height = image.naturalHeight;
+      const brush = color.getContext('2d');
+      brush.filter = 'saturate(.48) brightness(.92) contrast(1.34)';
+      brush.drawImage(image, 0, 0);
+
+      const tile = blendGrassEdges(blendGrassEdges(color, true), false);
+      const grass = painter.createPattern(tile, 'repeat');
+      const variation = painter.createPattern(tile, 'repeat');
+      grass.setTransform(new DOMMatrix().translate(71, 136).rotate(14).scale(710 / tile.width));
+      variation.setTransform(new DOMMatrix().translate(-197, 264).rotate(-39).scale(903 / tile.width));
+      return [grass, variation];
+    }
+
+    function bladeSeed(column, row) {
+      const position = Math.imul(column, 0x5f356495) ^ Math.imul(row, 0x1f123bb5);
+      const mixed = Math.imul(position ^ (position >>> 16), 0x45d9f3b);
+      return (mixed ^ (mixed >>> 16)) >>> 0;
+    }
+
+    function paintGrassDetail(painter, view, width, height) {
+      const spacing = 12;
+      const firstColumn = Math.floor(view.x / spacing) - 1;
+      const firstRow = Math.floor(view.y / spacing) - 1;
+      const lastColumn = Math.ceil((view.x + width) / spacing);
+      const lastRow = Math.ceil((view.y + height) / spacing);
+      painter.lineCap = 'round';
+      painter.lineWidth = .58;
+      painter.globalAlpha = .48;
+
+      // Sample by world position so the small blades stay put as the camera moves.
+      for (let row = firstRow; row < lastRow; row++) {
+        for (let column = firstColumn; column < lastColumn; column++) {
+          const sample = bladeSeed(column, row);
+          if ((sample & 255) < 70) continue;
+          const x = (column + ((sample >>> 8) & 255) / 256) * spacing;
+          const y = (row + ((sample >>> 16) & 255) / 256) * spacing;
+          const blade = 1.8 + (sample >>> 24) / 92;
+          const lean = ((sample & 63) - 31) / 12;
+          painter.strokeStyle = sample & 32 ? '#e2e8a7' : '#294325';
+          painter.beginPath();
+          painter.moveTo(x, y);
+          painter.quadraticCurveTo(x + lean * .3, y - blade * .65, x + lean, y - blade);
+          painter.stroke();
+        }
+      }
+    }
+
+    function gridGradient(direction, start, span) {
+      const x = direction / (2 * halfWidth);
+      const y = 1 / (2 * halfHeight);
+      const length = span / (x * x + y * y);
+      return painter.createLinearGradient(start.x, start.y, start.x + x * length, start.y + y * length);
+    }
+
+    function grassLightAmount(coordinate) {
+      const progress = clamp((coordinate - grassLightStart) / grassLightFadeCells, 0, 1);
+      return progress * progress * (3 - 2 * progress);
+    }
+
+    const species = [
+      ['Дуб', 101, 0, 1, 0, 'hue-rotate(14deg)'],
+      ['Дуб', 119, 0, .86, -.055, 'hue-rotate(23deg) brightness(.93)'],
+      ['Дуб', 113, 25, .92, -.03, 'brightness(.95)'],
+      ['Бук', 126, 6, .86, .04, 'brightness(.92) hue-rotate(8deg)'],
+      ['Клён', 108, 4],
+      ['Клён', 126, 4, .83, .06, 'brightness(.9)'],
+      ['Ива', 98, 5, 1, 0, 'hue-rotate(16deg)'],
+      ['Ива', 114, 5, .89, -.055, 'hue-rotate(24deg) brightness(.93)'],
+      ['Ива', 106, 5, .94, .055, 'hue-rotate(20deg) brightness(1.06)'],
+      ['Бук', 111, 6],
+      ['Бук', 134, 6, .84, -.05, 'brightness(.87) hue-rotate(9deg)'],
+      ['Бук', 106, 6, .94, .065, 'brightness(1.08) hue-rotate(15deg)'],
+      ['Яблоня', 99, 12],
+      ['Яблоня', 116, 12, .87, .04, 'brightness(.92) hue-rotate(11deg)'],
+      ['Берёза', 119, 15],
+      ['Берёза', 132, 15, .87, -.06, 'hue-rotate(8deg) brightness(.93)'],
+      ['Берёза', 111, 15, .93, .045, 'brightness(1.07)'],
+      ['Слива', 100, 16],
+      ['Слива', 115, 16, .86, -.055, 'hue-rotate(13deg) brightness(.93)'],
+      ['Клён', 113, 17, 1, 0, 'hue-rotate(13deg)'],
+      ['Клён', 124, 17, .87, .045, 'hue-rotate(20deg) brightness(.9)'],
+      ['Дуб', 108, 25],
+      ['Дуб', 126, 25, .88, .05, 'brightness(.91) hue-rotate(9deg)'],
+      ['Дуб', 114, 25, .94, -.05, 'brightness(1.08) hue-rotate(4deg)'],
+      ['Берёза', 116, 26],
+      ['Берёза', 128, 26, .85, -.06, 'hue-rotate(9deg) brightness(.93)'],
+      ['Берёза', 105, 26, .93, .05, 'brightness(1.04)'],
+      ['Каштан', 115, 28],
+      ['Каштан', 129, 28, .85, -.075, 'brightness(1.13) hue-rotate(-8deg)'],
+      ['Каштан', 108, 28, .94, .065, 'brightness(.89) hue-rotate(11deg)'],
+    ].map(([name, height, slot, spread = 1, lean = 0, tint = 'none']) => ({ name, height, slot, spread, lean, tint }));
+
+    const stoneTypes = [
+      [23, 45, 147, 122, 40],
+      [203, 56, 168, 104, 51],
+      [403, 36, 149, 131, 43],
+      [591, 48, 156, 117, 46],
+      [785, 52, 155, 115, 46],
+      [15, 244, 159, 107, 40],
+      [203, 236, 173, 118, 49],
+      [415, 254, 119, 93, 30],
+      [587, 231, 158, 125, 43],
+      [779, 248, 166, 101, 48],
+    ].map(([x, y, width, height, size]) => ({ x, y, width, height, size }));
+
+    const chunkSize = 384;
+    const gutter = 3;
+    const chunkKey = (column, row) => column + ',' + row;
+
+    const roadWidth = 2;
+    const roadOffset = 3;
+    const entranceStart = openStart + 4;
+    const entranceEnd = entranceStart + roadWidth;
+
+    function makeFarmRoad() {
+      const roadStart = openEnd + roadOffset;
+      const roadEnd = roadStart + roadWidth;
+      const entranceDepth = openEnd - 2;
+      const strips = [
+        [sceneryStart, roadStart, roadEnd - sceneryStart, roadWidth],
+        [roadStart, sceneryStart, roadWidth, roadStart - sceneryStart],
+        [entranceStart, entranceDepth, roadWidth, mapSize - entranceDepth],
+        [entranceDepth, entranceStart, mapSize - entranceDepth, roadWidth],
+      ];
+      const edges = new Map();
+      const roadCells = new Set();
+      const unplanted = new Set();
+      let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+
+      for (const [startColumn, startRow, width, height] of strips) {
+        for (const point of [project(startColumn, startRow), project(startColumn + width, startRow),
+          project(startColumn, startRow + height), project(startColumn + width, startRow + height)]) {
+          left = Math.min(left, point.x);
+          top = Math.min(top, point.y);
+          right = Math.max(right, point.x);
+          bottom = Math.max(bottom, point.y);
+        }
+        for (let row = startRow; row < startRow + height; row++) {
+          for (let column = startColumn; column < startColumn + width; column++) roadCells.add(chunkKey(column, row));
+        }
+      }
+
+      for (const cell of roadCells) {
+        const [column, row] = cell.split(',').map(Number);
+        const sides = [
+          { neighbor: [column, row - 1], start: [column, row], end: [column + 1, row] },
+          { neighbor: [column + 1, row], start: [column + 1, row], end: [column + 1, row + 1] },
+          { neighbor: [column, row + 1], start: [column + 1, row + 1], end: [column, row + 1] },
+          { neighbor: [column - 1, row], start: [column, row + 1], end: [column, row] },
+        ];
+        unplanted.add(cell);
+        for (const { neighbor, start, end } of sides) {
+          const adjacent = chunkKey(...neighbor);
+          unplanted.add(adjacent);
+          if (!roadCells.has(adjacent)) edges.set(chunkKey(...start), { start, end });
+        }
+      }
+
+      return { ...shapeRoadEdges(edges), unplanted, left, top, right, bottom };
+    }
+
+    function shapeRoadEdges(edges) {
+      const surface = new Path2D();
+      const verge = new Path2D();
+      const vergeTips = new Path2D();
+      while (edges.size) {
+        let edge = edges.values().next().value;
+        const points = [];
+        while (edge) {
+          const { start, end } = edge;
+          const a = roughRoadPoint(start);
+          const b = roughRoadPoint(end);
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const span = Math.hypot(dx, dy);
+          const seed = bladeSeed(start[0] * 2 + end[0], start[1] * 2 + end[1]);
+          points.push(a);
+          for (let step = 1; step <= 3; step++) {
+            const shift = (((seed >>> (step * 7)) & 127) / 127 - .5) * 5.5;
+            points.push({
+              x: a.x + dx * step / 4 + dy / span * shift,
+              y: a.y + dy * step / 4 - dx / span * shift,
+            });
+          }
+          if (seed % 5 < 2) {
+            const position = .22 + (seed & 31) / 60;
+            const x = a.x + dx * position + 2.4 * dy / span;
+            const y = a.y + dy * position - 2.4 * dx / span;
+            const blades = 2 + ((seed >>> 6) & 1);
+            for (let index = 0; index < blades; index++) {
+              const blade = index - (blades - 1) / 2;
+              const height = 2.7 + ((seed >>> (index * 4)) & 7) * .74;
+              const root = x + blade * 1.8;
+              const tip = root + blade * 2.8 + .8;
+              verge.moveTo(root - .85, y + 1.4);
+              verge.quadraticCurveTo(root - .25, y - height * .64, tip, y - height);
+              verge.quadraticCurveTo(root + 1, y - height * .4, root + .7, y + 1.4);
+              verge.closePath();
+              vergeTips.moveTo(root, y);
+              vergeTips.quadraticCurveTo(root + .1, y - height * .59, tip, y - height);
+            }
+          }
+          edges.delete(chunkKey(...start));
+          edge = edges.get(chunkKey(...end));
+        }
+
+        const first = points[0];
+        const last = points.at(-1);
+        surface.moveTo((first.x + last.x) / 2, (first.y + last.y) / 2);
+        for (const [index, point] of points.entries()) {
+          const next = points[(index + 1) % points.length];
+          surface.quadraticCurveTo(point.x, point.y, (point.x + next.x) / 2, (point.y + next.y) / 2);
+        }
+        surface.closePath();
+      }
+      return { surface, verge, vergeTips };
+    }
+
+    function roughRoadPoint([column, row]) {
+      const { x, y } = project(column, row);
+      const seed = bladeSeed(column + 251, row + 369);
+      return {
+        x: x + ((seed & 31) - 15.5) * .28,
+        y: y + (((seed >>> 5) & 31) - 15.5) * .2,
+      };
+    }
+
+    const farmRoad = makeFarmRoad();
+
+    function makeFarmFence() {
+      const rails = [];
+      const posts = new Map();
+      const unplanted = new Set();
+      const wings = [
+        (offset, edge = openEnd) => [offset, edge],
+        (offset, edge = openEnd) => [edge, offset],
+      ];
+      for (const wing of wings) {
+        for (let offset = sceneryStart; offset < openStart; offset++) {
+          unplanted.add(chunkKey(...wing(offset, openEnd - 1)));
+          unplanted.add(chunkKey(...wing(offset)));
+        }
+        for (const [start, end] of [[sceneryStart, entranceStart], [entranceEnd, openEnd]]) {
+          const offsets = [start];
+          for (let offset = start + 2; offset < end; offset += 2) offsets.push(offset);
+          offsets.push(end);
+          let previous;
+          for (const offset of offsets) {
+            const cell = wing(offset);
+            const point = project(...cell);
+            posts.set(chunkKey(...cell), { ...point, gate: offset === entranceStart || offset === entranceEnd });
+            if (previous) rails.push([previous, point]);
+            previous = point;
+          }
+        }
+      }
+      return { rails, posts: [...posts.values()].sort((a, b) => a.y - b.y), unplanted };
+    }
+
+    const farmFence = makeFarmFence();
+
+    function scatterScenery(scenery, unpairedTrees, left, top, right, bottom, selectable) {
+      const blockSize = sceneryBlockSize;
+      const firstRow = Math.floor((top - openStart) / blockSize);
+      const lastRow = Math.ceil((bottom - openStart) / blockSize);
+      const firstColumn = Math.floor((left - openStart) / blockSize);
+      const lastColumn = Math.ceil((right - openStart) / blockSize);
+
+      // Grid the forest into 3×3-sector blocks aligned with the central clearing.
+      for (let blockRow = firstRow; blockRow < lastRow; blockRow++) {
+        const rowStart = Math.max(top, openStart + blockRow * blockSize);
+        const rowEnd = Math.min(bottom, openStart + (blockRow + 1) * blockSize);
+        for (let blockColumn = firstColumn; blockColumn < lastColumn; blockColumn++) {
+          const ring = Math.max(Math.abs(blockColumn), Math.abs(blockRow));
+          if (ring === 0) continue;
+
+          const columnStart = Math.max(left, openStart + blockColumn * blockSize);
+          const columnEnd = Math.min(right, openStart + (blockColumn + 1) * blockSize);
+          const coverage = (rowEnd - rowStart) * (columnEnd - columnStart) / blockSize ** 2;
+          const count = Math.round(Math.min(48, 8 + 4 * (ring - 1)) * coverage);
+          const cells = [];
+          for (let row = rowStart; row < rowEnd; row++) {
+            for (let column = columnStart; column < columnEnd; column++) {
+              if (ring === 1) {
+                const gap = Math.max(openStart - column, column - openEnd + 1,
+                  openStart - row, row - openEnd + 1);
+                if (gap < (column + row >= 2 * origin ? 5 : 3)) continue;
+              }
+              const cell = chunkKey(column, row);
+              if (farmRoad.unplanted.has(cell) || farmFence.unplanted.has(cell)) continue;
+              cells.push({ column, row });
+            }
+          }
+
+          const treeCount = Math.min(count, cells.length);
+          const block = chunkKey(blockColumn, blockRow);
+          // A block can straddle a map region boundary. Round down only after counting both parts.
+          const pairable = treeCount + Number(unpairedTrees.delete(block));
+          const stoneCount = Math.min(Math.floor(pairable / 2), cells.length - treeCount);
+          if (pairable % 2) unpairedTrees.add(block);
+          const forestCount = treeCount + stoneCount;
+          const grassCount = Math.min(2 * treeCount, cells.length - forestCount);
+          let shuffleFrom = 0;
+
+          // Use the rest of the same shuffle for grass to preserve the placements already chosen.
+          for (let index = 0; index < forestCount + grassCount; index++) {
+            if (index === forestCount) shuffleFrom = placeGrassInFront(cells, treeCount, forestCount);
+            if (index >= shuffleFrom) {
+              const swap = index + bladeSeed(blockColumn * 67 + index, blockRow + 513) % (cells.length - index);
+              [cells[index], cells[swap]] = [cells[swap], cells[index]];
+            }
+            const { column, row } = cells[index];
+            if (index >= forestCount) {
+              scenery.push(makeGroundPlant(column, row, 'grass'));
+              continue;
+            }
+            const sample = bladeSeed(column + 187, row + 293);
+            const stone = index >= treeCount;
+            const type = stone
+              ? bladeSeed(row + 213, column + 557) % stoneTypes.length
+              : bladeSeed(row + 411, column + 79) % species.length;
+            const scale = .84 + ((sample >>> 24) / 255) * .32;
+            const variant = stoneTypes[type];
+            const height = stone ? variant.size * scale * variant.height / variant.width : species[type].height * scale;
+            const width = stone ? variant.size * scale : height * (.76 + ((sample >>> 5) & 15) / 96);
+            const x = column + .16 + ((sample >>> 8) & 255) / 375;
+            const y = row + .16 + ((sample >>> 16) & 255) / 375;
+            const point = project(x, y);
+            const light = grassLightAmount(x) * grassLightAmount(y);
+            scenery.push({
+              ...point, type, stone, height, width, light, glow: 0,
+              flip: stone || (sample & 256) ? 1 : -1, selectable: selectable && !stone,
+            });
+          }
+        }
+      }
+    }
+
+    function placeGrassInFront(cells, treeCount, firstGrass) {
+      let next = firstGrass;
+      for (let index = 0; index < treeCount; index += 3) {
+        const { column, row } = cells[index];
+        // Moving one cell along both axes keeps the clump in front of the trunk on screen.
+        const spot = cells.findIndex((cell, offset) =>
+          offset >= next && cell.column === column + 1 && cell.row === row + 1);
+        if (spot < 0) continue;
+        [cells[next], cells[spot]] = [cells[spot], cells[next]];
+        next++;
+      }
+      return next;
+    }
+
+    function scatterFlowers(scenery, resources) {
+      const occupied = new Set();
+      for (const item of scenery.concat(resources)) {
+        const { column, row } = unproject(item.x, item.y);
+        occupied.add(chunkKey(Math.floor(column), Math.floor(row)));
+      }
+
+      const blockSize = sceneryBlockSize;
+      const firstBlock = Math.floor((sceneryStart - openStart) / blockSize);
+      const lastBlock = Math.ceil((sceneryEnd - openStart) / blockSize);
+      for (let blockRow = firstBlock; blockRow < lastBlock; blockRow++) {
+        const top = Math.max(sceneryStart, openStart + blockRow * blockSize);
+        const bottom = Math.min(sceneryEnd, openStart + (blockRow + 1) * blockSize);
+        for (let blockColumn = firstBlock; blockColumn < lastBlock; blockColumn++) {
+          const left = Math.max(sceneryStart, openStart + blockColumn * blockSize);
+          const right = Math.min(sceneryEnd, openStart + (blockColumn + 1) * blockSize);
+          const count = Math.round(8 * (right - left) * (bottom - top) / blockSize ** 2);
+          const cells = [];
+          for (let row = top; row < bottom; row++) {
+            for (let column = left; column < right; column++) {
+              const cell = chunkKey(column, row);
+              if (occupied.has(cell) || farmRoad.unplanted.has(cell) || farmFence.unplanted.has(cell)) continue;
+              cells.push({ column, row });
+            }
+          }
+          for (let index = 0; index < Math.min(count, cells.length); index++) {
+            const swap = index + bladeSeed(blockColumn * 83 + index, blockRow + 1619) % (cells.length - index);
+            [cells[index], cells[swap]] = [cells[swap], cells[index]];
+            const { column, row } = cells[index];
+            scenery.push(makeGroundPlant(column, row, 'flower'));
+          }
+        }
+      }
+    }
+
+    function makeGroundPlant(column, row, plant) {
+      const sample = bladeSeed(column + 1577, row + 743);
+      const x = column + .19 + ((sample >>> 8) & 255) / 415;
+      const y = row + .19 + ((sample >>> 16) & 255) / 415;
+      const scale = .8 + (sample >>> 24) / 600;
+      const { sprites, width, height } = groundPlants[plant];
+      return {
+        ...project(x, y), plant, type: sample % sprites.length,
+        width: width * scale, height: height * scale,
+        light: grassLightAmount(x) * grassLightAmount(y), flip: 1,
+      };
+    }
+
+    function makeTestResources() {
+      const resources = [];
+      const trees = [[8, 7, 0], [16, 8, 8], [7, 15, 20], [16, 16, 12]];
+      const stones = [[11, 5, 1], [11, 19, 8]];
+      for (const [tool, layout] of [['axe', trees], ['pickaxe', stones]]) {
+        const stone = tool === 'pickaxe';
+        for (const [column, row, type] of layout) {
+          const sample = bladeSeed(column + 743, row + 1577);
+          const point = project(openStart + column + .22 + (sample & 31) / 80,
+            openStart + row + .24 + ((sample >>> 5) & 31) / 80);
+          const width = stone ? stoneTypes[type].size * 1.16 : species[type].height * .86;
+          const height = stone ? width * stoneTypes[type].height / stoneTypes[type].width : species[type].height;
+          resources.push({ ...point, type, stone, width, height, light: 1, flip: 1, tool });
+        }
+      }
+      const shortGrass = [[5, 8], [9, 9], [13, 6], [19, 10], [6, 17], [10, 17], [14, 14], [18, 16]];
+      const tallGrass = [[11, 8], [17, 12], [8, 14], [17, 17]];
+      for (const [plant, layout] of [['shortGrass', shortGrass], ['grass', tallGrass]]) {
+        for (const [column, row] of layout) {
+          resources.push({ ...makeGroundPlant(openStart + column, openStart + row, plant), tool: 'scythe' });
+        }
+      }
+      for (const item of resources) {
+        item.hits = toolRules[item.tool].hits;
+        item.hitAt = -Infinity;
+        item.clearedAt = null;
+      }
+      return resources.sort((a, b) => a.y - b.y);
+    }
+
+    function indexScenery(scenery) {
+      const index = new Map();
+      for (const [order, item] of scenery.entries()) {
+        item.order = order;
+        const margin = item.width / 2 + gutter + (item.plant ? 0 : 18);
+        const ground = item.plant ? item.height * .16 : 14;
+        for (let row = Math.floor((item.y - item.height - gutter) / chunkSize);
+          row <= Math.floor((item.y + gutter + ground) / chunkSize); row++) {
+          for (let column = Math.floor((item.x - margin) / chunkSize);
+            column <= Math.floor((item.x + margin) / chunkSize); column++) {
+            const key = chunkKey(column, row);
+            if (!index.has(key)) index.set(key, []);
+            index.get(key).push(item);
+          }
+        }
+      }
+      return index;
+    }
+
+    function loadTreeSprites(atlas) {
+      const width = atlas.naturalWidth / 6;
+      const height = atlas.naturalHeight / 5;
+      return species.map(({ slot, spread, lean, tint }) => {
+        const day = document.createElement('canvas');
+        day.width = width;
+        day.height = height;
+        const dayBrush = day.getContext('2d');
+        dayBrush.translate(width / 2, height);
+        dayBrush.transform(spread, 0, lean, 1, 0, 0);
+        dayBrush.translate(-width / 2, -height);
+        dayBrush.filter = tint;
+        dayBrush.drawImage(atlas, (slot % 6) * width, Math.floor(slot / 6) * height, width, height, 0, 0, width, height);
+        return prepareScenerySprite(day, false);
+      });
+    }
+
+    function loadStoneSprites(atlas) {
+      return stoneTypes.map(({ x, y, width, height }) => {
+        const day = document.createElement('canvas');
+        day.width = width;
+        day.height = height;
+        const brush = day.getContext('2d');
+        brush.filter = 'brightness(.94) saturate(.92)';
+        brush.drawImage(atlas, x, y, width, height, 0, 0, width, height);
+        return prepareScenerySprite(day, true);
+      });
+    }
+
+    function prepareScenerySprite(day, stone) {
+      const shade = document.createElement('canvas');
+      const mask = document.createElement('canvas');
+      shade.width = day.width;
+      shade.height = day.height;
+      mask.width = Math.ceil(day.width / 4);
+      mask.height = Math.ceil(day.height / 4);
+      const shadowBrush = shade.getContext('2d');
+      shadowBrush.filter = 'brightness(.76) saturate(.79)';
+      shadowBrush.drawImage(day, 0, 0);
+      const maskBrush = mask.getContext('2d', { willReadFrequently: true });
+      maskBrush.drawImage(day, 0, 0, mask.width, mask.height);
+
+      let pixels = null;
+      try {
+        pixels = maskBrush.getImageData(0, 0, mask.width, mask.height).data;
+      } catch (error) {
+        // A browser may restrict canvas pixel reads when index.html is opened from disk.
+        if (error.name !== 'SecurityError') throw error;
+      }
+      return {
+        day, shade, pixels, width: mask.width, height: mask.height,
+        base: pixels && findSpriteBase(pixels, mask.width, mask.height, stone),
+      };
+    }
+
+    function findSpriteBase(pixels, width, height, stone) {
+      let bottom = -1;
+      let left = width;
+      let right = -1;
+      const depth = Math.max(2, Math.round(height * .07));
+      const coverDepth = Math.max(depth + 1, Math.round(height * (stone ? .32 : .15)));
+      const lowerContour = new Map();
+      for (let y = height - 1; y >= 0; y--) {
+        if (bottom >= 0 && bottom - y >= coverDepth) break;
+        let rowLeft = width;
+        let rowRight = -1;
+        for (let x = 0; x < width; x++) {
+          if (pixels[(y * width + x) * 4 + 3] < 105) continue;
+          rowLeft = Math.min(rowLeft, x);
+          rowRight = x;
+        }
+        if (rowRight <= rowLeft) continue;
+        if (bottom < 0) bottom = y;
+        if (bottom - y < depth) {
+          left = Math.min(left, rowLeft);
+          right = Math.max(right, rowRight);
+        }
+        for (let x = rowLeft; x <= rowRight; x++) {
+          if (pixels[(y * width + x) * 4 + 3] >= 105 && !lowerContour.has(x)) lowerContour.set(x, y);
+        }
+      }
+      if (bottom < 0) return null;
+
+      const columns = [...lowerContour.keys()].sort((a, b) => a - b);
+      const count = stone ? 5 : 4;
+      const cover = Array.from({ length: count }, (_, index) => {
+        const x = columns[Math.round(index * (columns.length - 1) / (count - 1))];
+        const y = Math.max(lowerContour.get(x), bottom - height * (stone ? .22 : .07));
+        return { x: (x + .5) / width, y: (y + 1) / height };
+      });
+      return {
+        x: (left + right + 1) / (2 * width), y: (bottom + 1) / height,
+        width: (right - left + 1) / width, cover,
+      };
+    }
+
+    function scenerySprite(item) {
+      if (item.plant) return groundPlants[item.plant].sprites[item.type];
+      return (item.stone ? stoneSprites : treeSprites)?.[item.type];
+    }
+
+    function treeAt(point) {
+      if (!treeSprites || isBackdrop(point)) return null;
+      const { column, row } = unproject(point.x, point.y);
+      if (column < mapLeft || column >= mapRight || row < mapTop || row >= mapBottom) return null;
+      const key = chunkKey(Math.floor(point.x / chunkSize), Math.floor(point.y / chunkSize));
+      const nearby = sceneryIndex.get(key) ?? [];
+      for (let index = nearby.length - 1; index >= 0; index--) {
+        const item = nearby[index];
+        if (item.plant) continue;
+        const x = .5 + (point.x - item.x) / item.width * item.flip;
+        const y = 1 + (point.y - item.y) / item.height;
+        if (x < 0 || x >= 1 || y < 0 || y >= 1) continue;
+        const sprite = scenerySprite(item);
+        if (!sprite) continue;
+        const { pixels, width, height } = sprite;
+        const opaque = pixels
+          ? pixels[(Math.floor(y * height) * width + Math.floor(x * width)) * 4 + 3] > 45
+          : ((x - .5) / .42) ** 2 + ((y - .43) / .4) ** 2 < 1 ||
+            (!item.stone && y > .55 && Math.abs(x - .5) < .1);
+        if (opaque) return item.selectable && !isBackdrop(item) ? item : null;
+      }
+      return null;
+    }
+
+    const fallbackGrass = makeFallbackGrass();
+    const roadTexture = makeRoadTexture();
+    const sceneryShadow = makeSceneryShadow();
+    const sceneryGrass = makeSceneryGrass();
+    const tallGrassSprites = makeSceneryGrass(true);
+    const flowerSprites = makeFlowerSprites();
+    const groundPlants = {
+      grass: { sprites: tallGrassSprites, width: 39, height: 65 },
+      shortGrass: { sprites: sceneryGrass, width: 29, height: 28 },
+      flower: { sprites: flowerSprites, width: 21, height: 20 },
+    };
+    const openField = gridPath(openStart, openStart, openEnd - openStart);
+    const grassLightMasks = [1, -1].map(direction => {
+      const mask = gridGradient(direction, project(grassLightStart, grassLightStart), grassLightFadeCells);
+      for (let stop = 0; stop <= 8; stop++) {
+        const progress = stop / 8;
+        const opacity = grassLightAmount(grassLightStart + progress * grassLightFadeCells);
+        mask.addColorStop(progress, `rgba(0, 0, 0, ${opacity})`);
+      }
+      return mask;
+    });
+    const grassLightLayer = document.createElement('canvas');
+    const grassLightBrush = grassLightLayer.getContext('2d');
+    const cameraCorner = unproject(cameraRight, cameraBottom);
+    const scenery = [];
+    const unpairedTrees = new Set();
+    for (const area of [
+      [mapLeft, mapTop, mapRight, mapBottom, true],
+      [mapRight, mapTop, mapSize, mapBottom, false],
+      [mapLeft, mapBottom, mapSize, mapSize, false],
+      [sceneryStart, sceneryStart, sceneryEnd, mapTop, false],
+      [sceneryStart, mapTop, mapLeft, mapSize, false],
+      [mapSize, mapTop, sceneryEnd, mapSize, false],
+      [sceneryStart, mapSize, sceneryEnd, sceneryEnd, false],
+    ]) scatterScenery(scenery, unpairedTrees, ...area);
+    const testResources = makeTestResources();
+    const plotResources = new Map(testResources.map(item => {
+      const { column, row } = unproject(item.x, item.y);
+      return [chunkKey(Math.floor(column), Math.floor(row)), item];
+    }));
+    scatterFlowers(scenery, testResources);
+    const sceneryIndex = indexScenery(scenery.sort((back, front) => back.y - front.y));
+    const viewport = { width: 0, height: 0, pixelRatio: 1, fit: 1 };
+    const camera = { x: 0, y: 0, zoom: defaultZoom };
+    let zoomTarget = defaultZoom;
+    let zoomAnchor = null;
+    let mouse = null;
+    let selection = null;
+    let selectedTree = null;
+    let activeResource = null;
+    let equippedTool = '';
+    let energy = maxEnergy;
+    let coins = 0;
+    let feedbackTimer = 0;
+    const impacts = [];
+    const beds = new Map();
+    const bedSprites = makeBedSprites();
+    const wetBedSprites = makeBedSprites(true);
+    const strawberrySprites = makeStrawberrySprites();
+    const harvestEffects = [];
+    const wateringEffects = [];
+    let seeds = 50;
+    let strawberries = 0;
+    let growthTimer = 0;
+    let gardenStroke = null;
+    let lastWaterTap = null;
+    let selectedAt = 0;
+    let frame = 0;
+    let lastFrame = 0;
+    let meadow = null;
+    let treeSprites = null;
+    let stoneSprites = null;
+    const scene = document.createElement('canvas');
+    const sceneBrush = scene.getContext('2d', { alpha: false });
+    const landCache = new Map();
+    const overlayCache = new Map();
+    let cachedBytes = 0;
+    let sceneKey = '';
+    let upgrading = false;
+
+    const hoverTiles = new Map();
+    const hoverTrees = new Set();
+    const pointers = new Map();
+    let drag = null;
+    let pinch = null;
+
+    function screenToWorld(point) {
+      const scale = viewport.fit * camera.zoom;
+      return {
+        x: camera.x + (point.x - viewport.width / 2) / scale,
+        y: camera.y + (point.y - viewport.height / 2) / scale,
+      };
+    }
+
+    function moveCamera(x, y) {
+      const { column, row } = unproject(Math.min(x, cameraRight), Math.min(y, cameraBottom));
+      const position = project(
+        clamp(column, mapLeft + edgeInset, Math.max(mapRight - edgeInset, cameraCorner.column)),
+        clamp(row, mapTop + edgeInset, Math.max(mapBottom - edgeInset, cameraCorner.row)),
+      );
+      camera.x = Math.min(position.x, cameraRight);
+      camera.y = Math.min(position.y, cameraBottom);
+    }
+
+    function cellAt(point) {
+      const { x, y } = screenToWorld(point);
+      const position = unproject(x, y);
+      return { column: Math.floor(position.column), row: Math.floor(position.row) };
+    }
+
+    function sameCell(first, second) {
+      return first?.column === second?.column && first?.row === second?.row;
+    }
+
+    function setViewZoom(value, point, fixed) {
+      camera.zoom = value;
+      const scale = viewport.fit * value;
+      moveCamera(
+        fixed.x - (point.x - viewport.width / 2) / scale,
+        fixed.y - (point.y - viewport.height / 2) / scale,
+      );
+    }
+
+    function updateZoomButtons() {
+      zoomOut.disabled = zoomTarget <= minZoom;
+      zoomIn.disabled = zoomTarget >= maxZoom;
+      zoomValue.textContent = Math.round(camera.zoom / defaultZoom * 100) + '%';
+    }
+
+    function zoomTo(value, point = { x: viewport.width / 2, y: viewport.height / 2 }) {
+      zoomTarget = clamp(value, minZoom, maxZoom);
+      zoomAnchor = { point, fixed: screenToWorld(point) };
+      updateZoomButtons();
+      requestDraw();
+    }
+
+    function resetView() {
+      camera.zoom = zoomTarget = defaultZoom;
+      zoomAnchor = null;
+      moveCamera(0, 0);
+      updateZoomButtons();
+      requestDraw();
+    }
+
+    function highlight(cell, strength, selected = false) {
+      const inset = .065;
+      const path = gridPath(cell.column + inset, cell.row + inset, 1 - 2 * inset);
+      const { x, y } = project(cell.column + .5, cell.row + .5);
+      const light = painter.createLinearGradient(x - 8, y - 10, x + 7, y + 10);
+      light.addColorStop(0, selected ? '#ffefa9b5' : '#f0f9be70');
+      light.addColorStop(1, selected ? '#dce67b45' : '#dfe9a523');
+      painter.save();
+      painter.globalAlpha = strength;
+      painter.fillStyle = light;
+      painter.shadowColor = selected ? '#e5f29686' : '#dbeb9270';
+      painter.shadowBlur = (selected ? 13 : 7) * viewport.fit * camera.zoom * viewport.pixelRatio;
+      painter.fill(path);
+      painter.shadowBlur = 0;
+      painter.strokeStyle = selected ? '#fff1afb8' : '#e5edb28c';
+      painter.lineWidth = selected ? 1.35 : .95;
+      painter.stroke(path);
+      painter.restore();
+    }
+
+    function releaseLight(cell, progress) {
+      const fade = (1 - progress) ** 2;
+      const spread = .91 + progress * 1.55;
+      const border = (1 - spread) / 2;
+      const { x, y } = project(cell.column + .5, cell.row + .5);
+      painter.save();
+      painter.clip(openField);
+      painter.globalAlpha = fade * .9;
+      painter.strokeStyle = '#ffefaf';
+      painter.lineWidth = 1.4;
+      painter.stroke(gridPath(cell.column + border, cell.row + border, spread));
+      painter.fillStyle = '#fff2ad';
+      for (let spark = 0; spark < 7; spark++) {
+        const angle = spark * 2.4;
+        const distance = (6 + spark * 2) * progress;
+        const glowX = x + Math.cos(angle) * (8 + distance);
+        const glowY = y + Math.sin(angle) * (4 + distance * .47) - progress * (7 + spark);
+        painter.globalAlpha = fade * (.56 + (spark % 3) * .16);
+        painter.beginPath();
+        painter.ellipse(glowX, glowY, 1.4 - progress * .65, 1 - progress * .4, 0, 0, Math.PI * 2);
+        painter.fill();
+      }
+      painter.restore();
+    }
+
+    function treeSparks(tree, progress) {
+      const falloff = (1 - progress) ** 2;
+      const wave = .38 + progress * .72;
+      painter.save();
+      painter.globalAlpha = falloff * .8;
+      painter.strokeStyle = '#e9e9a1';
+      painter.lineWidth = 1.5;
+      painter.beginPath();
+      painter.ellipse(tree.x, tree.y - 2, tree.width * wave, 6 + progress * 13, 0, 0, Math.PI * 2);
+      painter.stroke();
+
+      for (let spark = 0; spark < 12; spark++) {
+        const angle = spark * 2.4 + progress * 1.9;
+        const radius = tree.width * (.3 + (spark % 4) * .075 + progress * .24);
+        const x = tree.x + Math.cos(angle) * radius;
+        const y = tree.y - tree.height * (.36 + (spark % 5) * .11) + Math.sin(angle) * 11 - progress * (19 + spark);
+        painter.globalAlpha = falloff * (.54 + (spark % 3) * .19);
+        painter.fillStyle = spark % 3 === 0 ? '#fff1b1' : '#cddf92';
+        painter.beginPath();
+        painter.ellipse(x, y, 2.8 - progress * 1.15, 1.2, angle, 0, Math.PI * 2);
+        painter.fill();
+      }
+      painter.restore();
+    }
+
+    function stampScenery(brush, item, image) {
+      const top = item.y - item.height * (item.plant ? .84 : 1);
+      if (item.flip > 0) {
+        brush.drawImage(image, item.x - item.width / 2, top, item.width, item.height);
+        return;
+      }
+      brush.save();
+      brush.translate(item.x, 0);
+      brush.scale(-1, 1);
+      brush.drawImage(image, -item.width / 2, top, item.width, item.height);
+      brush.restore();
+    }
+
+    function makeSceneryShadow() {
+      const tile = document.createElement('canvas');
+      tile.width = tile.height = 64;
+      const brush = tile.getContext('2d');
+      const shadow = brush.createRadialGradient(32, 32, 0, 32, 32, 32);
+      shadow.addColorStop(0, '#16200d9c');
+      shadow.addColorStop(.44, '#19281172');
+      shadow.addColorStop(.75, '#23351631');
+      shadow.addColorStop(1, '#23351600');
+      brush.fillStyle = shadow;
+      brush.fillRect(0, 0, tile.width, tile.height);
+      return tile;
+    }
+
+    function makeSceneryGrass(tall = false) {
+      const tileHeight = tall ? 66 : 30;
+      const rootY = tall ? 53 : 22;
+      const minimumHeight = tall ? 21 : 5.2;
+      const heightStep = tall ? 1.9 : .92;
+      const palette = tall ? [
+        ['#889b51', '#5b7b38', '#304b25'],
+        ['#97a855', '#6a8740', '#3d5429'],
+        ['#7f984b', '#4b6c35', '#2f4827'],
+        ['#89934e', '#607841', '#3c5127'],
+      ] : [
+        ['#8c9f57', '#628143', '#3c562a'],
+        ['#99ae63', '#73934a', '#45652f'],
+        ['#6c8c4d', '#52743b', '#354c29'],
+        ['#879651', '#687e46', '#3e5b2b'],
+      ];
+      return Array.from({ length: 12 }, (_, variant) => {
+        const day = document.createElement('canvas');
+        const shade = document.createElement('canvas');
+        day.width = shade.width = 96;
+        day.height = shade.height = 2 * tileHeight;
+        const brush = day.getContext('2d');
+        brush.scale(2, 2);
+
+        const colors = palette.map(([tip, blade, root]) => {
+          const color = brush.createLinearGradient(0, 3, 0, tileHeight - 3);
+          color.addColorStop(0, tip);
+          color.addColorStop(.64, blade);
+          color.addColorStop(1, root);
+          return color;
+        });
+
+        const count = (tall ? 21 : 13) + variant % 5;
+        const fan = (variant % 4 - 1.5) * (tall ? 2 : 1.35);
+        for (let index = 0; index < count; index++) {
+          const seed = bladeSeed(index + 961, variant + 571);
+          const spread = ((seed & 255) - 127) / 11;
+          const x = 24 + spread;
+          const y = rootY + ((seed >>> 8) & 7) * .53 - Math.abs(spread) * .12;
+          const shorterLeaf = tall && index % 3 === 0;
+          const height = Math.min(y - 1.5, minimumHeight + ((seed >>> 11) & 15) * heightStep + (variant % 3) * .8) *
+            (shorterLeaf ? .59 : 1);
+          const tipX = clamp(x + spread * (shorterLeaf ? 1.32 : .68) + (((seed >>> 15) & 31) - 15) / 2.45 + fan, 2, 46);
+          const lean = tipX - x;
+          const width = .8 + ((seed >>> 20) & 7) * .23;
+          brush.fillStyle = colors[(seed >>> 24) & 3];
+          brush.globalAlpha = index < 5 ? .68 : .9;
+          brush.beginPath();
+          brush.moveTo(x - width, y - .78);
+          brush.bezierCurveTo(x - width, y - height * .46, tipX - lean * .47, y - height * .84, tipX, y - height);
+          brush.bezierCurveTo(tipX - lean * .36 + width, y - height * .75,
+            x + lean * .24 + width, y - height * .26, x + width * .6, y + .8);
+          brush.quadraticCurveTo(x - .2, y + 1.25, x - width, y - .78);
+          brush.fill();
+
+          if ((seed & 3) === 0) {
+            brush.strokeStyle = '#b2bd795d';
+            brush.lineWidth = .55;
+            brush.beginPath();
+            brush.moveTo(x, y - height * .3);
+            brush.quadraticCurveTo(x + lean * .31, y - height * .71, tipX, y - height + .6);
+            brush.stroke();
+          }
+        }
+
+        const shaded = shade.getContext('2d');
+        shaded.filter = 'brightness(.81) saturate(.92)';
+        shaded.drawImage(day, 0, 0);
+        return { day, shade };
+      });
+    }
+
+    function makeFlowerSprites() {
+      const flowers = [
+        ['#f0e9ce', '#b9b69a', '#ca9b43', 8, 3, 5.2],
+        ['#edc856', '#b48f37', '#a37a31', 5, 3, 4.7],
+        ['#b988b5', '#835d86', '#e4cb86', 5, 2, 5.6],
+        ['#9bb8d1', '#688da6', '#e5cc77', 5, 3, 4.1],
+        ['#d58168', '#984e40', '#66462e', 4, 2, 6.1],
+        ['#ac9acb', '#766792', '#e1c98d', 5, 4, 3.8],
+        ['#d6a4ad', '#ad778d', '#a4855d', 7, 3, 4.6],
+        ['#e7d2a7', '#b19771', '#b88847', 6, 2, 5.8],
+      ];
+      return flowers.map(([petal, underside, pollen, petals, count, radius], type) => {
+        const day = document.createElement('canvas');
+        const shade = document.createElement('canvas');
+        day.width = shade.width = 96;
+        day.height = shade.height = 72;
+        const brush = day.getContext('2d');
+        brush.scale(2, 2);
+        brush.lineCap = 'round';
+        brush.globalAlpha = .73;
+        brush.drawImage(sceneryGrass[type].day, 11, 17, 26, 16);
+        brush.globalAlpha = 1;
+        const blooms = [];
+        for (let index = 0; index < count; index++) {
+          const sample = bladeSeed(type + 707, index + 29);
+          const spread = index - (count - 1) / 2;
+          const x = 24 + spread * (count === 4 ? 6.7 : 9.2) + ((sample & 7) - 3) * .53;
+          const y = 9 + ((sample >>> 3) & 7) * 1.18 + Math.abs(spread) * 2.45;
+          const rootX = 24 + spread * 4.1;
+          const leafX = x * .49 + rootX * .51;
+          const leafY = y * .44 + 17;
+          const direction = index % 2 ? 1 : -1;
+          brush.strokeStyle = '#71854a';
+          brush.lineWidth = 1.35;
+          brush.beginPath();
+          brush.moveTo(rootX, 30);
+          brush.quadraticCurveTo(rootX - direction * 2, y + 7, x, y);
+          brush.stroke();
+
+          brush.fillStyle = '#6f8c46';
+          brush.beginPath();
+          brush.moveTo(leafX, leafY + 1.7);
+          brush.quadraticCurveTo(leafX + direction * 3.3, leafY - 5, leafX + direction * 8, leafY - 4.8);
+          brush.quadraticCurveTo(leafX + direction * 5.3, leafY + .2, leafX, leafY + 1.7);
+          brush.fill();
+          blooms.push({ x, y, size: radius * (.79 + ((sample >>> 9) & 15) / 37), angle: sample % 409 / 140 });
+        }
+
+        for (const { x, y, size, angle } of blooms.sort((a, b) => a.y - b.y)) {
+          brush.fillStyle = underside;
+          brush.beginPath();
+          brush.ellipse(x, y + .65, size, size * .72, 0, 0, Math.PI * 2);
+          brush.fill();
+
+          brush.fillStyle = petal;
+          for (let index = 0; index < petals; index++) {
+            const turn = angle + index * Math.PI * 2 / petals;
+            const px = x + Math.cos(turn) * size * .58;
+            const py = y + Math.sin(turn) * size * .40;
+            brush.beginPath();
+            brush.ellipse(px, py, size * .47, size * (petals < 6 ? .36 : .23), turn, 0, Math.PI * 2);
+            brush.fill();
+          }
+          brush.fillStyle = pollen;
+          brush.beginPath();
+          brush.ellipse(x, y, size * .29, size * .22, -.2, 0, Math.PI * 2);
+          brush.fill();
+        }
+
+        const shaded = shade.getContext('2d');
+        shaded.filter = 'brightness(.81) saturate(.88)';
+        shaded.drawImage(day, 0, 0);
+        return { day, shade };
+      });
+    }
+
+    function makeBedSprites(wet = false) {
+      const soil = new Path2D();
+      soil.moveTo(-16.2, -.8);
+      soil.quadraticCurveTo(-17.7, 0, -15.7, 1.15);
+      soil.lineTo(-1.45, 8.75);
+      soil.quadraticCurveTo(0, 9.5, 1.55, 8.7);
+      soil.lineTo(15.9, 1.18);
+      soil.quadraticCurveTo(17.6, .05, 16, -.9);
+      soil.lineTo(1.7, -8.55);
+      soil.quadraticCurveTo(0, -9.45, -1.55, -8.62);
+      soil.closePath();
+
+      return Array.from({ length: 4 }, (_, variant) => {
+        const tile = document.createElement('canvas');
+        tile.width = 96;
+        tile.height = 64;
+        const brush = tile.getContext('2d');
+        brush.setTransform(2, 0, 0, 2, 48, 34);
+        brush.fillStyle = '#25331c65';
+        brush.beginPath();
+        brush.ellipse(1, 4, 17.5, 8.1, 0, 0, Math.PI * 2);
+        brush.fill();
+        brush.translate(0, 2.45);
+        brush.fillStyle = wet ? '#514332' : '#69503a';
+        brush.fill(soil);
+        brush.translate(0, -2.45);
+
+        const earth = brush.createLinearGradient(-7, -9, 6, 9);
+        earth.addColorStop(0, wet ? '#80634b' : '#94704b');
+        earth.addColorStop(.52, wet ? '#6b4c37' : '#80583a');
+        earth.addColorStop(1, wet ? '#523b2b' : '#684731');
+        brush.fillStyle = earth;
+        brush.fill(soil);
+        brush.lineWidth = .65;
+        brush.strokeStyle = '#b392614d';
+        brush.stroke(soil);
+        brush.clip(soil);
+
+        brush.lineCap = 'round';
+        for (const offset of [-4.6, 0, 4.6]) {
+          const irregularity = (bladeSeed(variant + 523, Math.round(offset * 10)) % 11 - 5) * .17;
+          brush.strokeStyle = '#563b2b61';
+          brush.lineWidth = .95;
+          brush.beginPath();
+          brush.moveTo(-10 + offset, -3.2 - offset * .43);
+          brush.quadraticCurveTo(-4 + offset, -1.4 - offset * .43 + irregularity, -.8 + offset, 1.2 - offset * .43);
+          brush.moveTo(1 + offset, 1.65 - offset * .43);
+          brush.quadraticCurveTo(4 + offset, 2.45 - offset * .43, 9 + offset, 4.4 - offset * .43 + irregularity);
+          brush.stroke();
+        }
+        for (let index = 0; index < 68; index++) {
+          const sample = bladeSeed(index + 847, variant + 128);
+          const x = ((sample & 255) - 128) / 7.5;
+          const y = (((sample >>> 8) & 255) - 128) / 13;
+          brush.fillStyle = sample & 65536 ? '#bc93646e' : '#51392575';
+          brush.beginPath();
+          brush.ellipse(x, y, .23 + ((sample >>> 17) & 7) * .13, .22 + ((sample >>> 20) & 3) * .11,
+            ((sample >>> 26) & 7) * .27, 0, Math.PI * 2);
+          brush.fill();
+        }
+        return tile;
+      });
+    }
+
+    function paintStrawberryLeaf(brush, x, y, angle, length, width, lit) {
+      brush.save();
+      brush.translate(x, y);
+      brush.rotate(angle);
+      const leaf = brush.createLinearGradient(0, -width, length, width * .8);
+      leaf.addColorStop(0, '#2d5526');
+      leaf.addColorStop(.58, lit ? '#5d8a3d' : '#426b31');
+      leaf.addColorStop(1, lit ? '#8aaa55' : '#6e9147');
+      brush.fillStyle = leaf;
+      brush.beginPath();
+      brush.moveTo(0, 0);
+      brush.quadraticCurveTo(length * .2, -width * .84, length * .43, -width * .85);
+      brush.lineTo(length * .48, -width);
+      brush.lineTo(length * .65, -width * .67);
+      brush.lineTo(length * .7, -width * .76);
+      brush.quadraticCurveTo(length * .89, -width * .45, length, 0);
+      brush.lineTo(length * .79, width * .53);
+      brush.lineTo(length * .71, width * .47);
+      brush.lineTo(length * .6, width * .79);
+      brush.lineTo(length * .5, width * .67);
+      brush.quadraticCurveTo(length * .22, width, 0, 0);
+      brush.fill();
+      brush.lineWidth = .45;
+      brush.strokeStyle = '#c4ce8a85';
+      brush.beginPath();
+      brush.moveTo(.4, 0);
+      brush.quadraticCurveTo(length * .4, -width * .13, length * .87, -.08);
+      brush.stroke();
+      brush.restore();
+    }
+
+    function paintStrawberry(brush, x, y, size, angle = 0) {
+      brush.save();
+      brush.translate(x, y);
+      brush.rotate(angle);
+      brush.scale(size, size);
+      const fruit = brush.createLinearGradient(-2.2, -3.2, 2.8, 3.8);
+      fruit.addColorStop(0, '#f39264');
+      fruit.addColorStop(.42, '#db493b');
+      fruit.addColorStop(1, '#972d2d');
+      brush.fillStyle = fruit;
+      brush.beginPath();
+      brush.moveTo(0, -2.8);
+      brush.bezierCurveTo(-3.3, -4.25, -5, -1.1, -3.3, 1.35);
+      brush.quadraticCurveTo(-1.65, 4.35, 0, 4.2);
+      brush.quadraticCurveTo(1.7, 4.1, 3.45, 1.3);
+      brush.bezierCurveTo(5, -1.1, 3.2, -4.05, 0, -2.8);
+      brush.fill();
+      brush.fillStyle = '#567b38';
+      brush.beginPath();
+      brush.moveTo(-2.5, -2.9);
+      brush.lineTo(-.55, -2.6);
+      brush.lineTo(.1, -4);
+      brush.lineTo(.85, -2.7);
+      brush.lineTo(2.6, -2.85);
+      brush.lineTo(.85, -.95);
+      brush.lineTo(.1, -1.8);
+      brush.lineTo(-.85, -1);
+      brush.closePath();
+      brush.fill();
+      brush.fillStyle = '#f9c68a';
+      brush.fillRect(-2, -.48, .73, .66);
+      brush.fillRect(.75, .12, .68, .69);
+      brush.fillRect(-.65, 1.77, .7, .64);
+      brush.restore();
+    }
+
+    function makeStrawberrySprites() {
+      const foliage = [
+        [-1, -3, -2.2, 13, 3.8], [1, -4, -1.3, 14, 4.3], [3, -2.5, -.8, 12, 4],
+        [-2, 0, -2.87, 13.7, 4.5], [2, .5, -.37, 13.6, 4.8], [-1, .5, -1.94, 10.5, 4.7],
+        [2, .5, -1.08, 12.2, 4.4], [-2, 2, 2.85, 10.3, 3.9], [2, 2, .23, 10.8, 3.5],
+      ];
+      function makeCrop(stage, fruitCount = 0) {
+        const tile = document.createElement('canvas');
+        tile.width = 96;
+        tile.height = 88;
+        const brush = tile.getContext('2d');
+        brush.setTransform(2, 0, 0, 2, 48, 68);
+        if (stage === 1) {
+          for (const [x, y] of [[-5,-2.5], [-1,2], [4,-2.3], [6,1.3]]) {
+            brush.fillStyle = '#4f3728a5';
+            brush.beginPath();
+            brush.ellipse(x, y + .55, 1.35, .85, -.45, 0, Math.PI * 2);
+            brush.fill();
+            brush.fillStyle = '#dfb376';
+            brush.beginPath();
+            brush.ellipse(x, y, .94, .55, -.45, 0, Math.PI * 2);
+            brush.fill();
+          }
+          return tile;
+        }
+        const scale = stage === 2 ? .41 : stage === 3 ? .68 : 1;
+        const leaves = stage === 2 ? 3 : stage === 3 ? 6 : foliage.length;
+        brush.scale(scale, scale);
+        brush.strokeStyle = '#536b38';
+        brush.lineWidth = 1.1;
+        brush.beginPath();
+        brush.moveTo(0, 3);
+        brush.quadraticCurveTo(.8, -3, -.75, -9.7);
+        brush.stroke();
+        for (let index = 0; index < leaves; index++) {
+          const [x, y, angle, length, width] = foliage[index];
+          paintStrawberryLeaf(brush, x, y - 2, angle, length, width, index % 3 !== 0);
+        }
+        const fruit = fruitCount < 2 ? [[-.7, 2.6, 1.04, .12]]
+          : [[-8.8, -.25, .95, .3], [7.6, -.25, 1.02, -.27], [-.65, 3.2, .92, .12]];
+        for (const [x, y, size, angle] of fruit.slice(0, fruitCount)) {
+          paintStrawberry(brush, x, y, size, angle);
+        }
+        return tile;
+      }
+
+      return [null, makeCrop(1), makeCrop(2), makeCrop(3), makeCrop(4),
+        [makeCrop(5, 1), makeCrop(5, 2), makeCrop(5, 3)]];
+    }
+
+    function sceneryFootprint(item, sprite) {
+      const base = sprite.base ?? { x: .5, y: .985, width: item.stone ? .58 : .16 };
+      return {
+        x: item.x + (base.x - .5) * item.width * item.flip,
+        y: item.y - (1 - base.y) * item.height,
+        width: Math.max(base.width, item.stone ? .43 : .15) * item.width,
+      };
+    }
+
+    function paintSceneryShadow(brush, item, foot) {
+      const width = item.stone ? foot.width * 1.57 + 6 : Math.max(foot.width * 1.6, item.width * .75);
+      const depth = item.stone ? Math.max(6, foot.width * .29) : 14;
+      const cast = item.stone ? 2 : 7;
+      brush.globalAlpha = .68;
+      brush.drawImage(sceneryShadow, foot.x + cast - width / 2, foot.y - depth * .78, width, depth);
+      brush.globalAlpha = 1;
+      const contactWidth = foot.width + (item.stone ? 3 : 7);
+      brush.drawImage(sceneryShadow, foot.x - contactWidth / 2, foot.y - depth * .54, contactWidth, depth * .76);
+    }
+
+    function paintSceneryGrass(brush, item, sprite, foot, masking = false) {
+      const count = item.stone ? 5 : 4;
+      const size = item.stone ? clamp(item.width * .28, 10, 15) : clamp(foot.width * .59, 12, 21);
+      for (let index = 0; index < count; index++) {
+        const seed = bladeSeed(Math.round(item.x * 2) + index * 43, Math.round(item.y * 2));
+        const patch = sceneryGrass[seed % sceneryGrass.length];
+        const position = index / (count - 1) - .5;
+        const point = sprite.base?.cover[index];
+        const along = point ? (point.x - .5) * item.width * item.flip : foot.x - item.x + position * foot.width;
+        const baseY = point ? item.y + (point.y - 1) * item.height : foot.y - Math.abs(position) * 3;
+        const width = size * (.84 + ((seed >>> 7) & 15) * .023);
+        const height = width * (.76 + ((seed >>> 12) & 7) * .063);
+        const rootX = item.x + along + .6 * item.flip * Math.sign(position);
+        const rootY = baseY + 1.65 + ((seed >>> 19) & 3) * .43;
+        const grass = masking || item.light > .45 ? patch.day : patch.shade;
+        brush.drawImage(grass, rootX - width / 2, rootY - height * .79, width, height);
+      }
+    }
+
+    function paintGrassLight(brush, x, y, side, density) {
+      const size = side * density;
+      if (grassLightLayer.width !== size) grassLightLayer.width = grassLightLayer.height = size;
+      grassLightBrush.resetTransform();
+      grassLightBrush.clearRect(0, 0, size, size);
+      grassLightBrush.setTransform(density, 0, 0, density, -x * density, -y * density);
+      grassLightBrush.globalCompositeOperation = 'source-over';
+      grassLightBrush.fillStyle = '#506a42';
+      grassLightBrush.fillRect(x, y, side, side);
+      grassLightBrush.globalCompositeOperation = 'destination-in';
+      for (const mask of grassLightMasks) {
+        grassLightBrush.fillStyle = mask;
+        grassLightBrush.fillRect(x, y, side, side);
+      }
+      brush.drawImage(grassLightLayer, x, y, side, side);
+    }
+
+    function makeRoadTexture() {
+      const tile = document.createElement('canvas');
+      const size = 512;
+      tile.width = tile.height = size;
+      const brush = tile.getContext('2d');
+      const image = brush.createImageData(size, size);
+      const layers = [[5, 28], [13, 17], [43, 12]].map(([count, strength]) => ({
+        count, strength,
+        values: Array.from({ length: count * count }, (_, index) =>
+          (bladeSeed(index + 207, count * 13) & 1023) / 1023 - .5),
+      }));
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          let tone = ((bladeSeed(x + 607, y + 71) & 31) / 31 - .5) * 11;
+          for (const { count, strength, values } of layers) {
+            const gx = x * count / size;
+            const gy = y * count / size;
+            const left = Math.floor(gx);
+            const top = Math.floor(gy);
+            const right = (left + 1) % count;
+            const bottom = (top + 1) % count;
+            const fx = gx - left;
+            const fy = gy - top;
+            const upper = values[top * count + left] * (1 - fx) + values[top * count + right] * fx;
+            const lower = values[bottom * count + left] * (1 - fx) + values[bottom * count + right] * fx;
+            tone += (upper * (1 - fy) + lower * fy) * strength;
+          }
+          const pixel = (y * size + x) * 4;
+          image.data[pixel] = 155 + tone;
+          image.data[pixel + 1] = 125 + tone;
+          image.data[pixel + 2] = 85 + tone * .84;
+          image.data[pixel + 3] = 255;
+        }
+      }
+      brush.putImageData(image, 0, 0);
+
+      const stones = ['#c5ac83a6', '#a99471b5', '#c2a16b9e'];
+      for (let index = 0; index < 490; index++) {
+        const seed = bladeSeed(index + 571, 918);
+        const x = 4 + ((seed >>> 8) & 1023) * (size - 8) / 1024;
+        const y = 4 + ((seed >>> 18) & 1023) * (size - 8) / 1024;
+        const radius = .5 + (seed & 15) / 9;
+        const tilt = ((seed >>> 27) & 15) / 8 - 1;
+        brush.fillStyle = '#58432e60';
+        brush.beginPath();
+        brush.ellipse(x + .4, y + .5, radius * 1.4, radius * .77, tilt, 0, Math.PI * 2);
+        brush.fill();
+        brush.fillStyle = stones[index % stones.length];
+        brush.beginPath();
+        brush.ellipse(x, y, radius * 1.28, radius * .65, tilt, 0, Math.PI * 2);
+        brush.fill();
+      }
+      return painter.createPattern(tile, 'repeat');
+    }
+
+    function paintFarmRoad(brush) {
+      const { surface, verge, vergeTips } = farmRoad;
+      brush.save();
+      brush.lineJoin = 'round';
+      brush.lineWidth = 13;
+      brush.strokeStyle = '#73653824';
+      brush.stroke(surface);
+      brush.lineWidth = 7;
+      brush.strokeStyle = '#77633b40';
+      brush.stroke(surface);
+      brush.fillStyle = roadTexture;
+      brush.globalAlpha = .94;
+      brush.fill(surface);
+      brush.globalAlpha = 1;
+
+      brush.save();
+      brush.clip(surface);
+      brush.lineWidth = 12;
+      brush.strokeStyle = '#624f3026';
+      brush.stroke(surface);
+      brush.restore();
+      brush.fillStyle = '#4e602bc4';
+      brush.fill(verge);
+      brush.lineCap = 'round';
+      brush.lineWidth = .65;
+      brush.strokeStyle = '#809a4b91';
+      brush.stroke(vergeTips);
+      brush.restore();
+    }
+
+    function paintFenceBoard(brush, a, b, height, seed) {
+      const start = a.y - height + ((seed & 7) - 3) * .26;
+      const end = b.y - height + (((seed >>> 4) & 7) - 3) * .27;
+      const middleX = (a.x + b.x) / 2;
+      const middleY = (start + end) / 2 + (((seed >>> 9) & 7) - 3) * .43;
+      const depth = 6.2 + ((seed >>> 12) & 3) * .48;
+      const worn = (seed & 16) !== 0;
+      brush.fillStyle = worn ? '#91663e' : '#a27446';
+      brush.beginPath();
+      brush.moveTo(a.x, start);
+      brush.quadraticCurveTo(middleX, middleY - 1.5, b.x, end);
+      brush.lineTo(b.x, end + depth - .6);
+      brush.quadraticCurveTo(middleX, middleY + depth + 1.1, a.x, start + depth);
+      brush.closePath();
+      brush.fill();
+
+      brush.lineWidth = 1.7;
+      brush.strokeStyle = worn ? '#63482e' : '#694729';
+      brush.beginPath();
+      brush.moveTo(a.x, start + depth - .55);
+      brush.quadraticCurveTo(middleX, middleY + depth + .4, b.x, end + depth - 1.1);
+      brush.stroke();
+      brush.lineWidth = 1.5;
+      brush.strokeStyle = worn ? '#b49565' : '#cda36c';
+      brush.beginPath();
+      brush.moveTo(a.x, start + .4);
+      brush.quadraticCurveTo(middleX, middleY - .8, b.x, end + .4);
+      brush.stroke();
+
+      brush.lineWidth = .65;
+      brush.strokeStyle = '#64452595';
+      brush.beginPath();
+      brush.moveTo(a.x * .8 + b.x * .2, start * .8 + end * .2 + 3.8);
+      brush.quadraticCurveTo(middleX, middleY + 2.4, a.x * .19 + b.x * .81,
+        start * .19 + end * .81 + 3.2);
+      brush.stroke();
+    }
+
+    function paintFencePost(brush, post) {
+      const seed = bladeSeed(Math.round(post.x * 2), Math.round(post.y));
+      const radius = (post.gate ? 5.7 : 4.3) + ((seed & 7) - 3) * .13;
+      const height = (post.gate ? 35 : 29) + (((seed >>> 4) & 7) - 3) * .53;
+      const lean = (((seed >>> 13) & 15) - 7) * .15;
+      brush.save();
+      brush.translate(post.x, post.y);
+      const wood = brush.createLinearGradient(-radius, 0, radius, 0);
+      wood.addColorStop(0, '#9d774d');
+      wood.addColorStop(.29, '#bc9564');
+      wood.addColorStop(.57, '#9c6e43');
+      wood.addColorStop(.63, '#795330');
+      wood.addColorStop(1, '#604025');
+      brush.fillStyle = wood;
+      brush.beginPath();
+      brush.moveTo(-radius - .6, -.25);
+      brush.lineTo(lean - radius * .85, -height + 1.3);
+      brush.lineTo(lean + radius - .7, -height + .25);
+      brush.lineTo(radius, -.7);
+      brush.lineTo(radius * .24, 1.3);
+      brush.closePath();
+      brush.fill();
+
+      brush.fillStyle = post.gate ? '#cfa977' : '#c09b69';
+      brush.beginPath();
+      brush.moveTo(lean - radius * .85, -height + 1.3);
+      brush.lineTo(lean - radius * .17, -height - radius * .53);
+      brush.lineTo(lean + radius - .7, -height + .25);
+      brush.lineTo(lean + radius * .11, -height + radius * .6);
+      brush.closePath();
+      brush.fill();
+      brush.strokeStyle = '#e0bf8c90';
+      brush.lineWidth = .7;
+      brush.beginPath();
+      brush.moveTo(lean - radius * .71, -height + 1.2);
+      brush.lineTo(lean + radius * .12, -height + radius * .45);
+      brush.stroke();
+
+      brush.strokeStyle = '#5c412a91';
+      brush.lineWidth = .72;
+      brush.beginPath();
+      brush.moveTo(lean - radius * .37, -height + 4);
+      brush.quadraticCurveTo(-radius * .15, -height * .64, -radius * .24, -height * .42);
+      brush.moveTo(radius * .09, -height * .32);
+      brush.quadraticCurveTo(radius * .28, -height * .19, radius * .06, -2.6);
+      brush.stroke();
+      brush.fillStyle = '#49382a';
+      brush.fillRect(-radius * .37, -19.2, 1.25, 1.25);
+      brush.fillRect(-radius * .33, -8.7, 1.25, 1.25);
+      brush.restore();
+    }
+
+    function paintFarmFence(brush, x, y, side) {
+      const left = x - 16;
+      const right = x + side + 16;
+      const top = y - 14;
+      const bottom = y + side + 42;
+      const rails = farmFence.rails.filter(([a, b]) =>
+        Math.min(a.x, b.x) < right && Math.max(a.x, b.x) > left &&
+        Math.min(a.y, b.y) < bottom && Math.max(a.y, b.y) > top);
+      if (!rails.length) return;
+      const posts = farmFence.posts.filter(post =>
+        post.x >= left && post.x <= right && post.y >= top && post.y <= bottom);
+      brush.save();
+      brush.lineCap = 'round';
+
+      brush.beginPath();
+      for (const [a, b] of rails) {
+        brush.moveTo(a.x + 2, a.y + 3);
+        brush.lineTo(b.x + 2, b.y + 3);
+      }
+      brush.strokeStyle = '#23391738';
+      brush.lineWidth = 10;
+      brush.stroke();
+      brush.strokeStyle = '#2c3c1b42';
+      brush.lineWidth = 5;
+      brush.stroke();
+      brush.fillStyle = '#25331a68';
+      for (const { x: postX, y: postY, gate } of posts) {
+        brush.beginPath();
+        brush.ellipse(postX + 3, postY + 1, gate ? 8 : 6, 3.3, .18, 0, Math.PI * 2);
+        brush.fill();
+      }
+
+      for (const [a, b] of rails) {
+        const seed = bladeSeed(Math.round(a.x + b.x), Math.round(a.y + b.y));
+        paintFenceBoard(brush, a, b, 13, seed);
+        paintFenceBoard(brush, a, b, 24, seed >>> 10);
+      }
+      for (const post of posts) paintFencePost(brush, post);
+      brush.restore();
+    }
+
+    function paintLand(column, row, density, detail) {
+      const tile = document.createElement('canvas');
+      const side = chunkSize + 2 * gutter;
+      tile.width = tile.height = side * density;
+      const brush = tile.getContext('2d', { alpha: false });
+      const x = column * chunkSize - gutter;
+      const y = row * chunkSize - gutter;
+      const corners = [unproject(x, y), unproject(x + side, y),
+        unproject(x, y + side), unproject(x + side, y + side)];
+      brush.setTransform(density, 0, 0, density, -x * density, -y * density);
+      brush.fillStyle = shadedGrass;
+      brush.fillRect(x, y, side, side);
+      if (corners.some(point => point.column > grassLightStart) &&
+        corners.some(point => point.row > grassLightStart)) {
+        paintGrassLight(brush, x, y, side, density);
+      }
+
+      brush.globalCompositeOperation = meadow ? 'soft-light' : 'source-over';
+      brush.globalAlpha = detail ? .98 : .67;
+      brush.fillStyle = meadow ? meadow[0] : fallbackGrass;
+      brush.fillRect(x, y, side, side);
+      if (meadow && !detail) {
+        brush.globalAlpha = .30;
+        brush.fillStyle = meadow[1];
+        brush.fillRect(x, y, side, side);
+      }
+      if (meadow && detail) paintGrassDetail(brush, { x, y }, side, side);
+      brush.globalAlpha = 1;
+      brush.globalCompositeOperation = 'source-over';
+
+      if (x < farmRoad.right + 12 && x + side > farmRoad.left - 12 &&
+          y < farmRoad.bottom + 12 && y + side > farmRoad.top - 12) {
+        paintFarmRoad(brush);
+      }
+      paintFarmFence(brush, x, y, side);
+
+      for (const item of sceneryIndex.get(chunkKey(column, row)) ?? []) {
+        const sprite = scenerySprite(item);
+        if (!sprite) continue;
+        const foot = item.plant ? null : sceneryFootprint(item, sprite);
+        if (foot) paintSceneryShadow(brush, item, foot);
+        if (item.light < 1) stampScenery(brush, item, sprite.shade);
+        if (item.light > 0) {
+          brush.globalAlpha = item.light;
+          stampScenery(brush, item, sprite.day);
+          brush.globalAlpha = 1;
+        }
+        if (foot) paintSceneryGrass(brush, item, sprite, foot);
+      }
+      return tile;
+    }
+
+    function landTile(column, row, density, detail, build = true) {
+      const key = chunkKey(column, row) + ',' + density + ',' + Number(detail);
+      let tile = landCache.get(key);
+      if (tile) {
+        landCache.delete(key);
+        landCache.set(key, tile);
+        return tile;
+      }
+      if (!build) return null;
+
+      tile = paintLand(column, row, density, detail);
+      const bytes = tile.width * tile.height * 4;
+      while (cachedBytes + bytes > 72 * 1024 * 1024 && landCache.size) {
+        const [oldKey, oldTile] = landCache.entries().next().value;
+        cachedBytes -= oldTile.width * oldTile.height * 4;
+        landCache.delete(oldKey);
+      }
+      landCache.set(key, tile);
+      cachedBytes += bytes;
+      return tile;
+    }
+
+    function invalidateLand() {
+      landCache.clear();
+      cachedBytes = 0;
+      sceneKey = '';
+      requestDraw();
+    }
+
+    function paintScene(view, width, height, scale, ratio) {
+      const moving = !!(drag?.moved || pinch || zoomAnchor);
+      const detail = scale > 1.34;
+      const key = [view.x, view.y, scale, field.width, field.height, moving].join('|');
+      if (key === sceneKey && !upgrading) return;
+      sceneKey = key;
+      upgrading = false;
+      let upgrades = 0;
+      const physicalScale = scale * ratio;
+      sceneBrush.resetTransform();
+      sceneBrush.fillStyle = shadedGrass;
+      sceneBrush.fillRect(0, 0, scene.width, scene.height);
+      const firstRow = Math.floor(view.y / chunkSize);
+      const lastRow = Math.ceil((view.y + height) / chunkSize);
+      const firstColumn = Math.floor(view.x / chunkSize);
+      const lastColumn = Math.ceil((view.x + width) / chunkSize);
+      const visibleTiles = (lastColumn - firstColumn) * (lastRow - firstRow);
+      const sharpBytes = visibleTiles * ((chunkSize + 2 * gutter) * 2) ** 2 * 4;
+      const sharp = scale * ratio > 1.24 && sharpBytes < 64 * 1024 * 1024;
+
+      for (let row = firstRow; row < lastRow; row++) {
+        for (let column = firstColumn; column < lastColumn; column++) {
+          let tile = sharp ? landTile(column, row, 2, detail, false) : null;
+          if (!tile && sharp && !moving) {
+            if (upgrades < 2) {
+              tile = landTile(column, row, 2, detail);
+              upgrades++;
+            } else {
+              upgrading = true;
+            }
+          }
+          tile ??= landTile(column, row, 1, false);
+
+          // Snap adjacent destination edges to the same device pixel.
+          const x = Math.round((column * chunkSize - view.x) * physicalScale);
+          const y = Math.round((row * chunkSize - view.y) * physicalScale);
+          const right = Math.round(((column + 1) * chunkSize - view.x) * physicalScale);
+          const bottom = Math.round(((row + 1) * chunkSize - view.y) * physicalScale);
+          const density = tile.width / (chunkSize + 2 * gutter);
+          sceneBrush.drawImage(tile, gutter * density, gutter * density, chunkSize * density,
+            chunkSize * density, x, y, right - x, bottom - y);
+        }
+      }
+    }
+
+    function treeOverlay(tree) {
+      if (overlayCache.has(tree)) return overlayCache.get(tree);
+      const left = tree.x - tree.width / 2;
+      const top = tree.y - tree.height;
+      const picture = document.createElement('canvas');
+      picture.width = Math.ceil(tree.width * 2);
+      picture.height = Math.ceil(tree.height * 2);
+      const brush = picture.getContext('2d');
+      brush.setTransform(2, 0, 0, 2, -left * 2, -top * 2);
+      const sprite = treeSprites[tree.type];
+      stampScenery(brush, tree, sprite.day);
+
+      // Only brighten the part of the tree that foreground objects do not cover.
+      brush.globalCompositeOperation = 'destination-out';
+      paintSceneryGrass(brush, tree, sprite, sceneryFootprint(tree, sprite), true);
+      const neighbors = new Set();
+      for (let row = Math.floor(top / chunkSize); row <= Math.floor(tree.y / chunkSize); row++) {
+        for (let column = Math.floor(left / chunkSize);
+          column <= Math.floor((left + tree.width) / chunkSize); column++) {
+          for (const other of sceneryIndex.get(chunkKey(column, row)) ?? []) neighbors.add(other);
+        }
+      }
+      for (const other of neighbors) {
+        if (other.order <= tree.order || other.y - other.height >= tree.y ||
+          Math.abs(other.x - tree.x) >= (other.width + tree.width) / 2 + 12) continue;
+        const foreground = scenerySprite(other);
+        if (!foreground) continue;
+        stampScenery(brush, other, foreground.shade);
+        if (!other.plant) paintSceneryGrass(brush, other, foreground, sceneryFootprint(other, foreground), true);
+      }
+      if (overlayCache.size >= 24) overlayCache.delete(overlayCache.keys().next().value);
+      const overlay = { picture, left, top };
+      overlayCache.set(tree, overlay);
+      return overlay;
+    }
+
+    function paintTreeGlow(tree, strength) {
+      const { picture, left, top } = treeOverlay(tree);
+      painter.globalAlpha = strength;
+      painter.drawImage(picture, left, top, picture.width / 2, picture.height / 2);
+      painter.globalAlpha = 1;
+    }
+
+    function paintTreeEffects(hovered, elapsed, now) {
+      if (!treeSprites) return false;
+      let animating = false;
+      if (hovered) hoverTrees.add(hovered);
+      for (const tree of hoverTrees) {
+        const target = tree === hovered ? 1 : 0;
+        const settled = motion.matches || Math.abs(target - tree.glow) < .02;
+        tree.glow = settled ? target : tree.glow + (target - tree.glow) * (1 - Math.exp(-elapsed / 76));
+        animating ||= !settled;
+        if (settled && !target) hoverTrees.delete(tree);
+        if (tree !== selectedTree && tree.glow > 0) paintTreeGlow(tree, tree.glow * .6);
+      }
+
+      if (selectedTree) {
+        const tree = selectedTree;
+        const progress = motion.matches ? 1 : clamp((now - selectedAt) / 980, 0, 1);
+        paintTreeGlow(tree, .78 + (1 - progress) ** 2 * .22);
+        painter.globalAlpha = .8;
+        painter.strokeStyle = '#e5e9a7';
+        painter.lineWidth = 1.6;
+        painter.beginPath();
+        painter.ellipse(tree.x, tree.y - 1, tree.width * .3, 7.5, 0, 0, Math.PI * 2);
+        painter.stroke();
+        painter.globalAlpha = 1;
+        if (progress < 1) {
+          treeSparks(tree, progress);
+          animating = true;
+        }
+      }
+      return animating;
+    }
+
+    function resourceAt(point) {
+      let front = null;
+      for (let index = testResources.length - 1; index >= 0; index--) {
+        const item = testResources[index];
+        if (item.clearedAt !== null) continue;
+        const x = .5 + (point.x - item.x) / item.width;
+        const y = (item.plant ? .84 : 1) + (point.y - item.y) / item.height;
+        if (x < 0 || x >= 1 || y < 0 || y >= 1) continue;
+        const sprite = scenerySprite(item);
+        if (!sprite) continue;
+        if (!resourceContains(sprite, item, x, y)) continue;
+        if (!equippedTool || item.tool === equippedTool) return item;
+        front ??= item;
+      }
+      return front;
+    }
+
+    function resourceContains(sprite, item, x, y) {
+      const { pixels, width, height } = sprite;
+      if (!pixels) return Math.abs(x - .5) < .42 && (!item.plant || (y > .1 && y < .94));
+      const column = Math.floor(x * width);
+      const row = Math.floor(y * height);
+      for (let dy = Math.max(0, row - 1); dy <= Math.min(height - 1, row + 1); dy++) {
+        for (let dx = Math.max(0, column - 1); dx <= Math.min(width - 1, column + 1); dx++) {
+          if (pixels[(dy * width + dx) * 4 + 3] > 45) return true;
+        }
+      }
+      return false;
+    }
+
+    function showPlayFeedback(message) {
+      selectionStatus.textContent = message;
+      playFeedback.textContent = message;
+      playFeedback.hidden = false;
+      clearTimeout(feedbackTimer);
+      feedbackTimer = setTimeout(() => { playFeedback.hidden = true; }, 2100);
+    }
+
+    function setToolMenu(open) {
+      toolMenu.hidden = !open;
+      toolToggle.setAttribute('aria-expanded', String(open));
+      if (open) {
+        setShopOpen(false);
+        (toolMenu.querySelector('[aria-pressed="true"]') ?? toolOptions[0]).focus();
+      }
+    }
+
+    function setShopOpen(open) {
+      shopPanel.hidden = !open;
+      shopToggle.setAttribute('aria-expanded', String(open));
+      if (open) {
+        setToolMenu(false);
+        lastWaterTap = null;
+        shopReceipt.hidden = true;
+      }
+    }
+
+    function updateInventory() {
+      coinCount.textContent = String(coins);
+      bedCount.textContent = beds.size + '/' + bedLimit;
+      seedCount.textContent = String(seeds);
+      berryCount.textContent = String(strawberries);
+      for (const option of buyOptions) option.disabled = coins < Number(option.dataset.buy) * seedPrice;
+      for (const option of sellOptions) option.disabled = strawberries === 0;
+    }
+
+    function buySeeds(count) {
+      const cost = count * seedPrice;
+      if (coins < cost) return;
+      coins -= cost;
+      seeds += count;
+      shopReceipt.textContent = 'Семена +' + count + ' · Монеты −' + cost;
+      shopReceipt.hidden = false;
+      updateInventory();
+    }
+
+    function sellBerries(count) {
+      if (count < 1 || strawberries < count) return;
+      const income = count * berryPrice;
+      strawberries -= count;
+      coins += income;
+      shopReceipt.textContent = 'Клубника −' + count + ' · Монеты +' + income;
+      shopReceipt.hidden = false;
+      updateInventory();
+    }
+
+    function equipTool(tool) {
+      if (tool && !Object.hasOwn(toolRules, tool) && !Object.hasOwn(gardenToolLabels, tool)) return;
+      equippedTool = tool;
+      gardenStroke = null;
+      lastWaterTap = null;
+      selectedTree = activeResource = selection = null;
+      toolLabel.textContent = toolRules[tool]?.name ?? gardenToolLabels[tool] ?? 'Рука';
+      toolIcon.className = tool ? 'tool-icon ' + tool : 'tool-icon';
+      toolIcon.textContent = tool ? '' : '✋';
+      playFeedback.hidden = true;
+      for (const option of toolOptions) {
+        option.setAttribute('aria-pressed', String(option.dataset.tool === tool));
+      }
+      setToolMenu(false);
+      toolToggle.focus();
+      requestDraw();
+    }
+
+    function hitResource(item) {
+      const rule = toolRules[item.tool];
+      if (equippedTool !== item.tool) {
+        showPlayFeedback(rule.hint);
+        return;
+      }
+      if (energy <= 0) {
+        showPlayFeedback('Энергия закончилась.');
+        return;
+      }
+
+      playFeedback.hidden = true;
+      energyCount.textContent = --energy + '/' + maxEnergy;
+      item.hits--;
+      const now = performance.now();
+      item.hitAt = now;
+      if (item.hits === 0) {
+        item.clearedAt = now;
+        coins += rule.reward;
+        updateInventory();
+        activeResource = null;
+        selectionStatus.textContent = 'Убрано. Монеты +' + rule.reward + '.';
+        if (motion.matches) showPlayFeedback('Монеты +' + rule.reward);
+      } else {
+        selectionStatus.textContent = rule.target + '. Осталось ударов: ' + item.hits + '.';
+      }
+      if (!motion.matches) addImpact(item, now);
+    }
+
+    function addImpact(item, now) {
+      const cleared = item.hits === 0;
+      const count = cleared ? 23 : 8;
+      const palette = item.stone ? ['#d7ceb1', '#9d977c', '#716d5b']
+        : item.plant ? ['#b2c572', '#85a750', '#64823d']
+        : cleared ? ['#c19a5c', '#a8bd67', '#718f47'] : ['#d7af72', '#b98951', '#9a663c'];
+      const seed = Math.round(item.x * 10) + item.hits * 59;
+      const bits = Array.from({ length: count }, (_, index) => {
+        const sample = bladeSeed(seed + index, Math.round(item.y * 10));
+        const angle = (sample & 255) / 255 * Math.PI * 2;
+        const distance = (cleared ? 24 : 9) + ((sample >>> 8) & 31) * (cleared ? 1.18 : .61);
+        return {
+          x: Math.cos(angle) * distance, y: Math.sin(angle) * distance * .47,
+          lift: 12 + ((sample >>> 16) & 31) * (cleared ? 1.08 : .53),
+          angle, size: 1.4 + ((sample >>> 21) & 7) * (cleared ? .6 : .29),
+          color: palette[(sample >>> 26) % palette.length],
+        };
+      });
+      impacts.push({
+        x: item.x, y: item.y - item.height * (item.stone ? .42 : .2), at: now,
+        tool: item.tool, bits, duration: cleared ? 920 : 390,
+        reward: cleared ? toolRules[item.tool].reward : 0,
+      });
+    }
+
+    function paintImpact(effect, progress) {
+      const { x, y, tool, reward } = effect;
+      const ease = 1 - (1 - progress) ** 2;
+      painter.save();
+      if (progress < .4) {
+        painter.save();
+        painter.translate(x, y);
+        painter.rotate(tool === 'scythe' ? -.25 : -.68);
+        painter.globalAlpha = (1 - progress / .4) * .75;
+        painter.strokeStyle = tool === 'scythe' ? '#e5f3b1' : '#fff1c8';
+        painter.lineWidth = reward ? 3 : 1.8;
+        painter.beginPath();
+        painter.ellipse(0, 0, (reward ? 26 : 15) + ease * 12, 6 + ease * 7, 0, -.2, Math.PI * .83);
+        painter.stroke();
+        painter.restore();
+      }
+
+      for (const bit of effect.bits) {
+        painter.save();
+        painter.globalAlpha = (1 - progress) ** 1.25;
+        painter.translate(x + bit.x * ease, y + bit.y * ease - Math.sin(progress * Math.PI) * bit.lift);
+        painter.rotate(bit.angle + progress * 4.8);
+        painter.fillStyle = bit.color;
+        painter.beginPath();
+        painter.moveTo(-bit.size, 0);
+        painter.lineTo(bit.size * .4, -bit.size * .7);
+        painter.lineTo(bit.size, bit.size * .3);
+        painter.lineTo(-bit.size * .16, bit.size * .62);
+        painter.closePath();
+        painter.fill();
+        painter.restore();
+      }
+
+      if (reward) {
+        painter.globalAlpha = Math.min(1, (1 - progress) * 2.5);
+        painter.font = '700 13px system-ui, sans-serif';
+        painter.textAlign = 'center';
+        painter.lineWidth = 2.8;
+        painter.strokeStyle = '#35432a';
+        painter.fillStyle = '#ffe39a';
+        const labelY = y - 10 - ease * 31;
+        painter.strokeText('+' + reward, x, labelY);
+        painter.fillText('+' + reward, x, labelY);
+      }
+      painter.restore();
+    }
+
+    function paintStoneCracks(item) {
+      if (!item.stone || item.hits > 6) return;
+      painter.strokeStyle = '#423c32bd';
+      painter.lineWidth = 1.2;
+      painter.beginPath();
+      painter.moveTo(item.x + item.width * .11, item.y - item.height * .78);
+      painter.lineTo(item.x - item.width * .035, item.y - item.height * .59);
+      painter.lineTo(item.x + item.width * .018, item.y - item.height * .49);
+      painter.lineTo(item.x - item.width * .13, item.y - item.height * .33);
+      if (item.hits <= 3) {
+        painter.moveTo(item.x - item.width * .035, item.y - item.height * .59);
+        painter.lineTo(item.x - item.width * .19, item.y - item.height * .56);
+        painter.moveTo(item.x + item.width * .018, item.y - item.height * .49);
+        painter.lineTo(item.x + item.width * .22, item.y - item.height * .39);
+      }
+      painter.stroke();
+    }
+
+    function paintSplitStone(item, sprite, progress) {
+      const { x, y, width, height } = item;
+      for (const side of [-1, 1]) {
+        painter.save();
+        painter.translate(side * progress * width * .44, -Math.sin(progress * Math.PI) * 9);
+        painter.beginPath();
+        painter.moveTo(x + width * .11, y - height * 2);
+        painter.lineTo(x - width * .12, y + height);
+        painter.lineTo(x + side * width, y + height);
+        painter.lineTo(x + side * width, y - height * 2);
+        painter.clip();
+        stampScenery(painter, item, sprite.day);
+        painter.restore();
+      }
+    }
+
+    function paintTestResources(hovered, now) {
+      let animating = false;
+      for (const item of testResources) {
+        const sprite = scenerySprite(item);
+        if (!sprite) continue;
+        const cleared = item.clearedAt !== null;
+        const duration = item.plant ? 340 : item.stone ? 520 : 820;
+        const removal = cleared ? clamp((now - item.clearedAt) / duration, 0, 1) : 0;
+        if (cleared && (motion.matches || removal === 1)) continue;
+        const hit = motion.matches ? 1 : clamp((now - item.hitAt) / 175, 0, 1);
+        animating ||= cleared || hit < 1;
+        const foot = item.plant ? item : sceneryFootprint(item, sprite);
+        if (!item.plant && !cleared) paintSceneryShadow(painter, item, foot);
+
+        painter.save();
+        const sway = Math.sin(hit * Math.PI * 2) * (1 - hit) * (item.stone ? .065 : .105);
+        const fall = item.plant ? removal * .86 : (item.x < 0 ? -1 : 1) * removal ** 1.4 * 1.48;
+        painter.translate(foot.x, foot.y);
+        painter.rotate(cleared && !item.stone ? fall : sway);
+        if (cleared && item.plant) painter.scale(1 + .26 * removal, Math.max(.02, 1 - removal));
+        painter.translate(-foot.x, -foot.y);
+        painter.globalAlpha = cleared ? 1 - removal ** 1.65 : 1;
+        if (cleared && item.stone) paintSplitStone(item, sprite, removal);
+        else stampScenery(painter, item, sprite.day);
+        if (!cleared) paintStoneCracks(item);
+        painter.restore();
+
+        if (!item.plant && !cleared) paintSceneryGrass(painter, item, sprite, foot);
+      }
+
+      for (let index = impacts.length - 1; index >= 0; index--) {
+        const effect = impacts[index];
+        const progress = clamp((now - effect.at) / effect.duration, 0, 1);
+        if (motion.matches || progress === 1) impacts.splice(index, 1);
+        else {
+          paintImpact(effect, progress);
+          animating = true;
+        }
+      }
+
+      const focused = hovered ?? activeResource;
+      if (focused && focused.clearedAt === null) paintResourceMeter(focused);
+      return animating;
+    }
+
+    function paintResourceMeter(item) {
+      const rule = toolRules[item.tool];
+      const width = Math.max(54, rule.target.length * 5 + 29);
+      const height = 20;
+      const left = item.x - width / 2;
+      const top = item.y - item.height - 18;
+      painter.save();
+      painter.fillStyle = '#1f2c20ed';
+      painter.strokeStyle = '#c4ce9c90';
+      painter.lineWidth = .85;
+      painter.beginPath();
+      painter.roundRect(left, top, width, height, 5);
+      painter.fill();
+      painter.stroke();
+      painter.font = '600 8px system-ui, sans-serif';
+      painter.textAlign = 'center';
+      painter.fillStyle = '#f2efd9';
+      painter.fillText(rule.target + '  ' + item.hits + '/' + rule.hits, item.x, top + 8.5);
+      painter.fillStyle = '#6d7652';
+      painter.fillRect(left + 5, top + 12.5, width - 10, 3.2);
+      painter.fillStyle = rule.color;
+      painter.fillRect(left + 5, top + 12.5, (width - 10) * item.hits / rule.hits, 3.2);
+      painter.restore();
+    }
+
+    function cropStage(bed, now) {
+      if (bed.plantedAt === null) return 0;
+      if (bed.firstWateredAt === null) return 1;
+      if (bed.lastWateredAt !== null && now - bed.lastWateredAt >= cropStageMs) return 5;
+      return clamp(1 + Math.floor((now - bed.firstWateredAt) / cropStageMs), 1, 4);
+    }
+
+    function bedNeedsWater(bed, stage) {
+      return (stage === 1 && bed.firstWateredAt === null) || (stage === 4 && bed.lastWateredAt === null);
+    }
+
+    function scheduleGrowth() {
+      clearTimeout(growthTimer);
+      const now = Date.now();
+      let next = Infinity;
+      for (const bed of beds.values()) {
+        const stage = cropStage(bed, now);
+        if (stage > 0 && stage < 4 && bed.firstWateredAt !== null) {
+          next = Math.min(next, bed.firstWateredAt + stage * cropStageMs);
+        } else if (stage === 4 && bed.lastWateredAt !== null) {
+          next = Math.min(next, bed.lastWateredAt + cropStageMs);
+        }
+      }
+      if (Number.isFinite(next)) {
+        growthTimer = setTimeout(() => {
+          requestDraw();
+          scheduleGrowth();
+        }, Math.max(1, next - now));
+      }
+    }
+
+    function gardenModeAt(cell) {
+      if (!isOpen(cell.column, cell.row)) return null;
+      if (Object.hasOwn(gardenToolLabels, equippedTool)) return equippedTool;
+      return !equippedTool && beds.has(chunkKey(cell.column, cell.row)) ? 'hand' : null;
+    }
+
+    function waterBed(bed, now) {
+      const stage = cropStage(bed, now);
+      if (!bedNeedsWater(bed, stage)) return false;
+      if (stage === 1) bed.firstWateredAt = now;
+      else bed.lastWateredAt = now;
+      if (!motion.matches) wateringEffects.push({ x: bed.x, y: bed.y, at: performance.now() });
+      return true;
+    }
+
+    function waterAllBeds(alreadyWatered) {
+      const now = Date.now();
+      let count = alreadyWatered;
+      for (const bed of beds.values()) {
+        if (waterBed(bed, now)) count++;
+      }
+      showPlayFeedback(count ? 'Полито грядок: ' + count + '.' : 'Сейчас грядкам не нужна вода.');
+      scheduleGrowth();
+      requestDraw();
+    }
+
+    function tendCell(mode, { column, row }, now) {
+      if (!isOpen(column, row)) return 0;
+      const key = chunkKey(column, row);
+      const bed = beds.get(key);
+      if (mode === 'bed') {
+        if (bed) return 'Здесь уже есть грядка.';
+        if (beds.size >= bedLimit) return 'Все 24 грядки уже поставлены.';
+        const obstacle = plotResources.get(key);
+        if (obstacle && obstacle.clearedAt === null) return 'Сначала расчисти клетку подходящим инструментом.';
+        beds.set(key, {
+          ...project(column + .5, row + .5),
+          soil: bladeSeed(column + 623, row + 441) % bedSprites.length,
+          plantedAt: null,
+          firstWateredAt: null,
+          lastWateredAt: null,
+          berryYield: 0,
+        });
+        return 1;
+      }
+      if (mode === 'seed') {
+        if (!bed) return 'Сначала поставь грядку.';
+        if (bed.plantedAt !== null) return 'На этой грядке уже растёт клубника.';
+        if (seeds <= 0) return 'Семена клубники закончились.';
+        seeds--;
+        bed.plantedAt = now;
+        const roll = Math.random();
+        bed.berryYield = roll < .6 ? 1 : roll < .9 ? 2 : 3;
+        return 1;
+      }
+      if (mode === 'water') {
+        if (!bed || bed.plantedAt === null) return 'Лейкой поливают засаженные грядки.';
+        return waterBed(bed, now) ? 1 : 'Этой грядке пока не нужна вода.';
+      }
+      if (!bed) return 0;
+      const stage = cropStage(bed, now);
+      if (bedNeedsWater(bed, stage)) return 'Клубнику нужно полить лейкой.';
+      if (stage !== 5) return stage ? 'Клубника ещё растёт.' : 'Пустая грядка.';
+      const count = bed.berryYield;
+      strawberries += count;
+      bed.plantedAt = null;
+      bed.firstWateredAt = null;
+      bed.lastWateredAt = null;
+      bed.berryYield = 0;
+      if (!motion.matches) harvestEffects.push({ x: bed.x, y: bed.y, count, at: performance.now() });
+      return count;
+    }
+
+    function applyGardenStroke(stroke, cell, finish = false) {
+      const from = stroke.last;
+      stroke.last = cell;
+      const columns = cell.column - from.column;
+      const rows = cell.row - from.row;
+      const steps = Math.max(1, Math.abs(columns), Math.abs(rows));
+      const now = Date.now();
+      let amount = 0;
+      for (let step = 0; step <= steps; step++) {
+        const column = from.column + Math.round(columns * step / steps);
+        const row = from.row + Math.round(rows * step / steps);
+        const key = chunkKey(column, row);
+        if (stroke.visited.has(key)) continue;
+        stroke.visited.add(key);
+        const result = tendCell(stroke.mode, { column, row }, now);
+        if (typeof result === 'number') amount += result;
+        else stroke.message ??= result;
+      }
+      if (amount > 0) {
+        stroke.amount += amount;
+        playFeedback.hidden = true;
+        updateInventory();
+        selectionStatus.textContent = stroke.mode === 'bed' ? 'Грядки: ' + beds.size + ' из ' + bedLimit + '.'
+          : stroke.mode === 'seed' ? 'Грядки засеяны. Теперь их нужно полить.'
+          : stroke.mode === 'water' ? 'Полито грядок: ' + stroke.amount + '.'
+          : 'Собрано ягод: ' + stroke.amount + '.';
+        scheduleGrowth();
+        requestDraw();
+      }
+      if (finish && stroke.amount === 0 && stroke.message) showPlayFeedback(stroke.message);
+    }
+
+    function startGardenStroke(id, cell, mode, point = null) {
+      selectedTree = activeResource = selection = null;
+      return { id, last: cell, mode, point, moved: false, visited: new Set(), amount: 0, message: null };
+    }
+
+    function finishGardenStroke(stroke, point, pointerType) {
+      const cell = cellAt(point);
+      if (stroke.mode !== 'water' || stroke.moved || Math.hypot(point.x - stroke.point.x, point.y - stroke.point.y) > 7 ||
+          !isOpen(cell.column, cell.row)) {
+        lastWaterTap = null;
+        applyGardenStroke(stroke, cell, true);
+        return;
+      }
+
+      const now = performance.now();
+      const previous = lastWaterTap;
+      const doubleTap = previous && previous.pointerType === pointerType && sameCell(previous.cell, cell)
+        && now - previous.at <= 450;
+      applyGardenStroke(stroke, cell, !doubleTap);
+      if (doubleTap) {
+        lastWaterTap = null;
+        waterAllBeds(previous.amount + stroke.amount);
+      } else {
+        lastWaterTap = { cell, pointerType, at: now, amount: stroke.amount };
+      }
+    }
+
+    function paintWaterDrop(x, y, size) {
+      painter.save();
+      painter.translate(x, y);
+      painter.scale(size, size);
+      painter.fillStyle = '#bcdbe6';
+      painter.strokeStyle = '#446674';
+      painter.lineWidth = .65;
+      painter.beginPath();
+      painter.moveTo(0, -4);
+      painter.quadraticCurveTo(-3.1, -.2, -2.35, 1.65);
+      painter.quadraticCurveTo(0, 4.1, 2.35, 1.65);
+      painter.quadraticCurveTo(3.1, -.2, 0, -4);
+      painter.fill();
+      painter.stroke();
+      painter.fillStyle = '#f2f7e9';
+      painter.fillRect(-1.25, -.25, .65, 1.25);
+      painter.restore();
+    }
+
+    function paintWatering(now) {
+      for (let index = wateringEffects.length - 1; index >= 0; index--) {
+        const { x, y, at } = wateringEffects[index];
+        const progress = clamp((now - at) / 610, 0, 1);
+        if (motion.matches || progress === 1) {
+          wateringEffects.splice(index, 1);
+          continue;
+        }
+        painter.save();
+        for (let drop = 0; drop < 6; drop++) {
+          const flight = (progress - drop * .06) / .56;
+          if (flight < 0 || flight > 1) continue;
+          const spread = drop - 2.5;
+          painter.globalAlpha = .86;
+          paintWaterDrop(x + spread * (1.1 + 3.2 * flight), y - 25 + flight ** 1.6 * (25 + spread), .46);
+        }
+        if (progress > .42) {
+          const ripple = (progress - .42) / .58;
+          painter.globalAlpha = (1 - ripple) * .68;
+          painter.strokeStyle = '#b9dbdd';
+          painter.lineWidth = .72;
+          painter.beginPath();
+          painter.ellipse(x, y + .7, 3 + ripple * 8, 1.3 + ripple * 3.4, 0, 0, Math.PI * 2);
+          painter.stroke();
+        }
+        painter.restore();
+      }
+      return wateringEffects.length > 0;
+    }
+
+    function paintGarden(now) {
+      const age = Date.now();
+      for (const bed of [...beds.values()].sort((a, b) => a.y - b.y)) {
+        const stage = cropStage(bed, age);
+        const dry = bedNeedsWater(bed, stage);
+        const soil = stage > 0 && stage < 5 && !dry ? wetBedSprites : bedSprites;
+        painter.drawImage(soil[bed.soil], bed.x - 24, bed.y - 17, 48, 32);
+        const crop = stage === 5 ? strawberrySprites[stage][bed.berryYield - 1] : strawberrySprites[stage];
+        if (crop) painter.drawImage(crop, bed.x - 24, bed.y - 34, 48, 44);
+        if (dry) paintWaterDrop(bed.x + 5.4, bed.y - (stage === 4 ? 21 : 8), .78);
+      }
+
+      for (let index = harvestEffects.length - 1; index >= 0; index--) {
+        const { x, y, count, at } = harvestEffects[index];
+        const progress = clamp((now - at) / 620, 0, 1);
+        if (motion.matches || progress === 1) {
+          harvestEffects.splice(index, 1);
+          continue;
+        }
+        const rise = 1 - (1 - progress) ** 2;
+        painter.save();
+        painter.globalAlpha = Math.min(1, (1 - progress) * 2.8);
+        paintStrawberry(painter, x - 9 * rise, y - 10 - rise * 25, .92 + .16 * rise, -.4 * rise);
+        painter.font = '700 11px system-ui, sans-serif';
+        painter.lineWidth = 2.45;
+        painter.strokeStyle = '#4d3025';
+        painter.fillStyle = '#ffe4bd';
+        painter.strokeText('+' + count, x - 1, y - 7 - rise * 25);
+        painter.fillText('+' + count, x - 1, y - 7 - rise * 25);
+        painter.restore();
+      }
+      return paintWatering(now) || harvestEffects.length > 0;
+    }
+
+    function paintBedLabel(bed) {
+      const stage = cropStage(bed, Date.now());
+      const label = bedNeedsWater(bed, stage) ? strawberryStages[stage] + ' · нужен полив' : strawberryStages[stage];
+      const top = bed.y - (stage > 2 ? 31 : 21);
+      painter.save();
+      painter.font = '600 8px system-ui, sans-serif';
+      painter.textAlign = 'center';
+      const width = painter.measureText(label).width + 13;
+      painter.fillStyle = '#243124ee';
+      painter.beginPath();
+      painter.roundRect(bed.x - width / 2, top, width, 15, 5);
+      painter.fill();
+      painter.fillStyle = stage === 5 ? '#fbc2a5' : '#f1ead4';
+      painter.fillText(label, bed.x, top + 10);
+      painter.restore();
+    }
+
+    function requestDraw() {
+      if (!frame) frame = requestAnimationFrame(draw);
+    }
+
+    function draw(now) {
+      frame = 0;
+      const elapsed = clamp(now - lastFrame, 1, 34);
+      lastFrame = now;
+      let animating = false;
+
+      if (zoomAnchor) {
+        const change = zoomTarget - camera.zoom;
+        const close = motion.matches || Math.abs(change) < .002;
+        const value = close ? zoomTarget : camera.zoom + change * (1 - Math.exp(-elapsed / 64));
+        setViewZoom(value, zoomAnchor.point, zoomAnchor.fixed);
+        if (close) zoomAnchor = null;
+        updateZoomButtons();
+        animating = !close;
+      }
+
+      const point = mouse && !drag && !pinch ? mouse : null;
+      const worldPoint = point ? screenToWorld(point) : null;
+      const pointedCell = point ? cellAt(point) : null;
+      const gardenMode = pointedCell ? gardenModeAt(pointedCell) : null;
+      const hoveredBed = pointedCell ? beds.get(chunkKey(pointedCell.column, pointedCell.row)) : null;
+      const hoveredResource = worldPoint && !gardenMode ? resourceAt(worldPoint) : null;
+      const hoveredTree = worldPoint && !hoveredResource && !gardenMode ? treeAt(worldPoint) : null;
+      const cell = !hoveredTree && !hoveredResource ? pointedCell : null;
+      const active = cell && isOpen(cell.column, cell.row);
+      const hovered = active ? cell.row * mapSize + cell.column : -1;
+      const cursor = drag?.moved || pinch ? 'grabbing'
+        : gardenMode ? (gardenMode === 'hand' ? 'pointer' : 'crosshair')
+        : equippedTool && hoveredResource ? (hoveredResource.tool === equippedTool ? 'crosshair' : 'not-allowed')
+        : active || hoveredTree || hoveredResource ? 'pointer' : 'grab';
+      if (field.style.cursor !== cursor) field.style.cursor = cursor;
+      if (active && !hoverTiles.has(hovered)) {
+        hoverTiles.set(hovered, { cell, strength: 0 });
+      }
+
+      const ratio = viewport.pixelRatio;
+      const scale = viewport.fit * camera.zoom;
+      const view = screenToWorld({ x: 0, y: 0 });
+      const width = viewport.width / scale;
+      const height = viewport.height / scale;
+      paintScene(view, width, height, scale, ratio);
+      painter.resetTransform();
+      painter.drawImage(scene, 0, 0);
+      painter.setTransform(scale * ratio, 0, 0, scale * ratio, -view.x * scale * ratio, -view.y * scale * ratio);
+
+      for (const [key, hover] of hoverTiles) {
+        const target = key === hovered ? 1 : 0;
+        const end = motion.matches || Math.abs(target - hover.strength) < .016;
+        hover.strength = end ? target : hover.strength + (target - hover.strength) * (1 - Math.exp(-elapsed / 47));
+        if (end && !target) {
+          hoverTiles.delete(key);
+          continue;
+        }
+        animating ||= !end;
+        if (!sameCell(hover.cell, selection)) highlight(hover.cell, hover.strength);
+      }
+
+      if (selection) {
+        const progress = motion.matches ? 1 : clamp((now - selectedAt) / 730, 0, 1);
+        highlight(selection, .84 + (1 - progress) ** 2 * .16, true);
+        if (progress < 1) {
+          releaseLight(selection, progress);
+          animating = true;
+        }
+      }
+      animating = paintGarden(now) || animating;
+      animating = paintTreeEffects(hoveredTree, elapsed, now) || animating;
+      animating = paintTestResources(hoveredResource, now) || animating;
+      if (hoveredBed && !gardenStroke) paintBedLabel(hoveredBed);
+      if (animating || upgrading) requestDraw();
+    }
+
+    function resize() {
+      viewport.width = field.clientWidth;
+      viewport.height = field.clientHeight;
+      viewport.pixelRatio = Math.min(devicePixelRatio || 1, 2);
+      viewport.fit = Math.min(1.05, viewport.width / 1020, Math.max(100, viewport.height - 105) / 540);
+      field.width = scene.width = Math.round(viewport.width * viewport.pixelRatio);
+      field.height = scene.height = Math.round(viewport.height * viewport.pixelRatio);
+      sceneKey = '';
+      requestDraw();
+    }
+
+    function eventPoint(event) {
+      const bounds = field.getBoundingClientRect();
+      return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+    }
+
+    function pointerSpan() {
+      const [first, second] = pointers.values();
+      return {
+        point: { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 },
+        distance: Math.max(1, Math.hypot(first.x - second.x, first.y - second.y)),
+      };
+    }
+
+    function startDrag(id, point, moved = false) {
+      drag = { id, point, x: camera.x, y: camera.y, moved };
+    }
+
+    function pick(point) {
+      const cell = cellAt(point);
+      const gardenMode = gardenModeAt(cell);
+      if (gardenMode) {
+        applyGardenStroke(startGardenStroke(null, cell, gardenMode), cell, true);
+        requestDraw();
+        return;
+      }
+      const worldPoint = screenToWorld(point);
+      const resource = resourceAt(worldPoint);
+      if (resource) {
+        selectedTree = selection = null;
+        activeResource = resource;
+        if (equippedTool) hitResource(resource);
+        else selectionStatus.textContent = toolRules[resource.tool].target + '. ' + toolRules[resource.tool].hint;
+        requestDraw();
+        return;
+      }
+
+      const tree = treeAt(worldPoint);
+      if (tree) {
+        if (equippedTool) {
+          showPlayFeedback('Инструменты работают на центральном участке.');
+          return;
+        }
+        activeResource = null;
+        selectedTree = tree;
+        selection = null;
+        selectedAt = performance.now();
+        selectionStatus.textContent = 'Выбрано дерево. ' + species[tree.type].name;
+        requestDraw();
+        return;
+      }
+      if (!isOpen(cell.column, cell.row)) return;
+      selectedTree = activeResource = null;
+      selection = cell;
+      selectedAt = performance.now();
+      selectionStatus.textContent = 'Выбрана клетка ' + (cell.column - openStart + 1) + ', ' + (cell.row - openStart + 1);
+      requestDraw();
+    }
+
+    field.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || pointers.size >= 2) return;
+      const point = eventPoint(event);
+      field.setPointerCapture(event.pointerId);
+      pointers.set(event.pointerId, point);
+      mouse = event.pointerType === 'mouse' ? point : null;
+      zoomTarget = camera.zoom;
+      zoomAnchor = null;
+      updateZoomButtons();
+      if (pointers.size === 1) {
+        const cell = cellAt(point);
+        const mode = gardenModeAt(cell);
+        if (mode) {
+          gardenStroke = startGardenStroke(event.pointerId, cell, mode, point);
+          if (event.pointerType === 'mouse') applyGardenStroke(gardenStroke, cell);
+        } else {
+          startDrag(event.pointerId, point);
+        }
+      } else {
+        const span = pointerSpan();
+        pinch = { distance: span.distance, zoom: camera.zoom, fixed: screenToWorld(span.point) };
+        drag = gardenStroke = null;
+        lastWaterTap = null;
+      }
+      requestDraw();
+    });
+
+    field.addEventListener('pointermove', event => {
+      const point = eventPoint(event);
+      if (event.pointerType === 'mouse') mouse = point;
+      if (pointers.has(event.pointerId)) {
+        pointers.set(event.pointerId, point);
+        if (pinch) {
+          const span = pointerSpan();
+          zoomTarget = clamp(pinch.zoom * span.distance / pinch.distance, minZoom, maxZoom);
+          setViewZoom(zoomTarget, span.point, pinch.fixed);
+          updateZoomButtons();
+        } else if (gardenStroke?.id === event.pointerId) {
+          if (Math.hypot(point.x - gardenStroke.point.x, point.y - gardenStroke.point.y) > 7) gardenStroke.moved = true;
+          applyGardenStroke(gardenStroke, cellAt(point));
+        } else if (drag?.id === event.pointerId) {
+          const dx = point.x - drag.point.x;
+          const dy = point.y - drag.point.y;
+          if (!drag.moved && Math.hypot(dx, dy) > 5) drag.moved = true;
+          const scale = viewport.fit * camera.zoom;
+          if (drag.moved) moveCamera(drag.x - dx / scale, drag.y - dy / scale);
+        }
+      }
+      requestDraw();
+    });
+
+    function endPointer(event, cancelled) {
+      if (!pointers.delete(event.pointerId)) return;
+      const point = eventPoint(event);
+      if (!cancelled) {
+        if (gardenStroke?.id === event.pointerId) finishGardenStroke(gardenStroke, point, event.pointerType);
+        else {
+          lastWaterTap = null;
+          if (drag?.id === event.pointerId && !drag.moved) pick(point);
+        }
+      } else {
+        lastWaterTap = null;
+      }
+      drag = pinch = gardenStroke = null;
+      if (pointers.size) {
+        const [id, remaining] = pointers.entries().next().value;
+        startDrag(id, remaining, true);
+      }
+      mouse = event.pointerType === 'mouse' ? point : null;
+      requestDraw();
+    }
+
+    field.addEventListener('pointerup', event => endPointer(event, false));
+    field.addEventListener('pointercancel', event => endPointer(event, true));
+    field.addEventListener('lostpointercapture', event => endPointer(event, true));
+    field.addEventListener('pointerleave', () => {
+      mouse = null;
+      requestDraw();
+    });
+
+    field.addEventListener('wheel', event => {
+      event.preventDefault();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.height : 1;
+      const delta = clamp(event.deltaY * unit, -180, 180);
+      zoomTo(zoomTarget * Math.exp(-delta * .002), eventPoint(event));
+    }, { passive: false });
+
+    field.addEventListener('keydown', event => {
+      const step = (event.shiftKey ? 180 : 72) / camera.zoom;
+      const offsets = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+      if (Object.hasOwn(offsets, event.key)) {
+        const [x, y] = offsets[event.key];
+        zoomAnchor = null;
+        zoomTarget = camera.zoom;
+        moveCamera(camera.x + x, camera.y + y);
+        updateZoomButtons();
+        requestDraw();
+      } else if (event.key === '+' || event.key === '=') {
+        zoomTo(zoomTarget * 1.25);
+      } else if (event.key === '-') {
+        zoomTo(zoomTarget / 1.25);
+      } else if (event.key === 'Home') {
+        resetView();
+      } else if (event.key === 'Enter' || event.key === ' ') {
+        pick({ x: viewport.width / 2, y: viewport.height / 2 });
+      } else {
+        return;
+      }
+      event.preventDefault();
+    });
+
+    zoomOut.addEventListener('click', () => zoomTo(zoomTarget / 1.25));
+    zoomIn.addEventListener('click', () => zoomTo(zoomTarget * 1.25));
+    zoomValue.addEventListener('click', resetView);
+    toolToggle.addEventListener('click', () => setToolMenu(toolMenu.hidden));
+    for (const option of toolOptions) option.addEventListener('click', () => equipTool(option.dataset.tool));
+    shopToggle.addEventListener('click', () => setShopOpen(shopPanel.hidden));
+    for (const option of buyOptions) option.addEventListener('click', () => buySeeds(Number(option.dataset.buy)));
+    for (const option of sellOptions) option.addEventListener('click',
+      () => sellBerries(option.dataset.sell === 'all' ? strawberries : Number(option.dataset.sell)));
+    document.addEventListener('pointerdown', event => {
+      if (!toolMenu.hidden && !toolbox.contains(event.target)) setToolMenu(false);
+      if (!shopPanel.hidden && !shop.contains(event.target)) setShopOpen(false);
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      if (!shopPanel.hidden) {
+        setShopOpen(false);
+        shopToggle.focus();
+      } else if (!toolMenu.hidden) {
+        setToolMenu(false);
+        toolToggle.focus();
+      } else if (equippedTool) equipTool('');
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      scheduleGrowth();
+      requestDraw();
+    });
+    motion.addEventListener('change', requestDraw);
+
+    const grassImage = new Image();
+    grassImage.addEventListener('load', () => {
+      meadow = makeMeadowPatterns(grassImage);
+      invalidateLand();
+    }, { once: true });
+    grassImage.src = 'grass.webp';
+
+    const treeAtlas = new Image();
+    treeAtlas.addEventListener('load', () => {
+      treeSprites = loadTreeSprites(treeAtlas);
+      overlayCache.clear();
+      invalidateLand();
+    }, { once: true });
+    treeAtlas.src = 'assets/trees.webp';
+
+    const stoneAtlas = new Image();
+    stoneAtlas.addEventListener('load', () => {
+      stoneSprites = loadStoneSprites(stoneAtlas);
+      overlayCache.clear();
+      invalidateLand();
+    }, { once: true });
+    stoneAtlas.src = 'assets/rocks.webp';
+
+    new ResizeObserver(resize).observe(field);
+    resize();
+  </script>
+</body>
+</html>
